@@ -1,11 +1,10 @@
 # Death Race '97 (0.1.7 beta)
 
 **A web-based racing game inspired by the film Death Race 2000 (1975).**
+From source, open index.html in your browser to play offline. Landscape works best on a mobile phone.
 > **Disclaimer:** Death Race '97 is an independent, non-commercial fan tribute and love letter to classic 1970s satirical cinema and 1990s vehicular combat games. It is not affiliated with or endorsed by any film or game studio in any way, and is not intended to infringe upon any intellectual property. [License: AGPL v3](https://gnu.org)
 
----
-
-Open index.html in your browser to play offline. Landscape works best on a mobile phone.
+<p align="center"><a href="https://x87e.github.io/death-race-97/">Play it now on Github!</a></p>
 
 ## Keyboard settings
 
