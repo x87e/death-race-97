@@ -4,7 +4,7 @@
 From source, open index.html in your browser to play offline. Landscape works best on a mobile phone.
 > **Disclaimer:** Death Race '97 is an independent, non-commercial fan tribute and love letter to classic 1970s satirical cinema and 1990s vehicular combat games. It is not affiliated with or endorsed by any film or game studio in any way, and is not intended to infringe upon any intellectual property. [License: AGPL v3](https://gnu.org)
 
-<p align="center"><a href="https://x87e.github.io/death-race-97/">Play it now on Github!</a></p>
+<p align="center"><br><a href="https://x87e.github.io/death-race-97/">Play it now on Github!</a></p>
 
 ## Keyboard settings
 
