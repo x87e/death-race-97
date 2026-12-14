@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101110">
+<title>Dox Warehouse · Death Race 97</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d0e0e;color:#eae6db;font:16px/1.55 system-ui,sans-serif;--hot:#ff733b;--line:#3a3b36}
+main{max-width:1000px;margin:auto;padding:0 max(5vw,env(safe-area-inset-left),20px) 60px}
+nav,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:20px 0;border-bottom:1px solid var(--line)}
+nav,footer,small,.label,button,.btn{font:700 13px/1.4 Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+a{color:#ff986b;text-underline-offset:4px}a:hover{color:#fff}nav a{text-decoration:none;color:#f6edda}
+b,em{color:var(--hot);font-style:normal}
+header{position:relative;padding:clamp(32px,6vw,70px) 0 30px;overflow:hidden}
+header:before{content:"";position:absolute;right:0;top:14%;height:64%;width:38%;opacity:.23;background:repeating-linear-gradient(115deg,#ff793c 0 14px,transparent 14px 27px);mask-image:linear-gradient(90deg,transparent,black)}
+h1,h2{font:900 clamp(44px,9vw,105px)/.94 Impact,Haettenschweiler,"Arial Narrow",sans-serif;letter-spacing:-.035em;text-transform:uppercase;margin:0;position:relative}
+h1{transform:skew(-7deg);margin:14px 0 0 1.5%}h2{font-size:clamp(26px,4vw,40px);margin-top:9px}
+.label{color:#ebbe85}section{display:grid;grid-template-columns:30% 1fr;gap:20px;padding:30px 0;border-top:1px solid var(--line)}
+p,li{color:#c0c1bb;margin:0 0 .95em}ul{padding-left:19px}li::marker{color:var(--hot)}
+details{border-bottom:1px solid var(--line);padding:13px 0}summary{cursor:pointer;font-weight:650}summary::marker{color:var(--hot)}details p{margin:12px 0 0}
+button,.btn{display:inline-block;border:none;padding:13px 19px;cursor:pointer;background:var(--hot);color:#17120f;text-decoration:none}
+.btn:hover,button:hover{background:#ffb078;color:#121212}button:disabled{background:#656862;color:white}
+#status{font:13px/1.5 Consolas,monospace;color:#9ddbc8;margin:12px 0}
+.links{display:flex;flex-wrap:wrap;gap:12px 23px;overflow-wrap:anywhere}
+footer{border-block:1px solid var(--line);color:#999}kbd{background:#252622;padding:2px 6px;color:white;border:1px solid #454640}
+@media(max-width:650px){section{grid-template-columns:1fr;gap:16px;padding:24px 0}nav,footer{font-size:11px}body{font-size:15px}h1{font-size:12.4vw}}
+</style>
+</head>
+<body><main>
+<nav><a class="back" href="index.html">‹ Back to grid</a><span>Death Race <b>97</b> &nbsp; / &nbsp; V17</span></nav>
+<header><div class="label">Wasteland circuit &nbsp; / &nbsp; Driver handbook</div><h1>Dox<br><em>Warehouse</em></h1></header>
+<section id="about"><div><small>01 / Frequency 97</small><h2>About</h2></div><div>
+<p>It’s 1997. The grid failed eleven winters ago. One broadcast still reaches every district. Win tonight’s Death Race and your district gets power until dawn.</p>
+<p>Race across five open districts, from the flooded streets of Flood Zone to the abandoned Moon Base. Finish first through the gates, outlast every rival or clear the streets. In Free Roam, explore without a countdown and bank your scrap from the pause menu.</p>
+<a class="btn back" href="index.html">Play Death Race 97 »</a></div></section>
+<section id="install"><div><small>02 / Offline access</small><h2>Install PWA</h2></div><div>
+<p>Install the hosted game for a standalone window and a home-screen shortcut. Load the game online once and let the offline files finish saving.</p>
+<button id="installButton" type="button">Install game</button>
+<p id="status" role="status">Checking installation options…</p>
+<div id="help">
+<ul><li><strong>Android and desktop</strong> · Use the install button when offered, or look for Install app or Add to Home screen in the browser menu.</li>
+<li><strong>iPhone and iPad</strong> · Open the hosted game in Safari, tap Share and choose Add to Home Screen.</li>
+<li><strong>Downloaded HTML</strong> · Open index.html directly for offline play. The installable version needs the full package served over HTTPS or localhost.</li></ul></div>
+<p id="cache" role="status"></p></div></section>
+<section id="faq"><div><small>03 / Pit notes</small><h2>FAQ</h2></div><div>
+<details><summary>Where can I change the sound?</summary><p>Open Settings on the grid or while paused. Adjust Engines, Effects, Ambience and Alerts, then press Test mix. If it is silent, check Sound on and your device volume. The game saves all four levels locally and includes the sounds for offline play.</p></details>
+<details><summary>Where did the sounds come from?</summary><p>The third-party sounds used for the mix are marked <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a> on OpenGameArt. Credits go to <a href="https://opengameart.org/content/car-sound-effects-pack-low-quality">GGBotNet</a>, <a href="https://opengameart.org/content/racing-car-engine-sound-loops">domasx2</a>, <a href="https://opengameart.org/content/car-engine-start-up-02">looneybits</a>, <a href="https://opengameart.org/content/gunshots">kurt</a>, <a href="https://opengameart.org/content/explosions-4">EZduzziteh</a>, <a href="https://opengameart.org/content/sci-fi-sounds">Kenney</a>, <a href="https://opengameart.org/content/mild-wind-background-noise">Bashar3A</a>. The tyre squeal and dashboard tones are synthesised for the game.</p></details>
+<details open><summary>How do I play on a phone?</summary><p>Turn the phone sideways for a wider view. Hold ▲ to accelerate and tap the left or right arrows to steer. Use SKID for the handbrake, N₂O for boost, ↻ to cycle gear and FIRE to activate it. Hold REAR to look back. Tap the radar for the district map.</p></details>
+<details><summary>Where are the special cars?</summary><p>Press Next beside Drivers, then choose Time Smasher, Black Death or Reliant Wrecker. All three are free. They keep their signature paint and share your garage upgrades. Press Prev for the original five, or Next again for hired drivers.</p></details>
+<details><summary>How does difficulty work?</summary><p>Use Difficulty on the grid or Next start in Settings. Easy keeps all supplies and gives you 15% extra hull. Normal keeps 70% of supplies. Hard keeps 60%, with roughly one repair per seven non-scrap pickups. Insane keeps 55%, removes repair pickups and cuts your hull by 15%. Rivals keep their original stats.</p></details>
+<details><summary>What are the six new radar markers?</summary><p>Avoid green acid and boost through yellow radiation. Follow tail lights and the radar through a storm. After three crossings the bridge collapses. Jump at 80 km/h or take the cyan bypass. Watch for a scavenger truck crossing the road and a Refuse Wagon hunting off-road. Each new run changes the locations.</p></details>
+<details><summary>How do I recharge boost?</summary><p>Release boost and watch REGEN on the dashboard. If the tank empties, holding boost starts another burst when the gauge fills. Green pickups refill the tank and give seven seconds of turbo.</p></details>
+<details><summary>Why did my dashboard go dark?</summary><p>An EMP pulse disables the HUD, steering and boost for 2.4 seconds. You can still brake. A flat tyre pulls the car to one side until you reach a red heart or get a replacement car.</p></details>
+<details><summary>How do I change equipment?</summary><p>Choose Starting weapon on the grid. In play, drive through a pickup or press <kbd>Q</kbd> to cycle stocked gear. The Field Manual lists shortcuts and effects for all 19 slots. You can rebind them in Settings.</p></details>
+<details><summary>Where is my progress stored?</summary><p>This browser saves your career and settings locally. Keep the same browser profile and address. Clearing site data can erase progress. Local downloads, an installed app and a hosted copy may have separate saves.</p></details>
+<details><summary>How can I improve performance?</summary><p>Try Balanced for adaptive resolution or Low for software drawing. Set Pedestrians to Sparse for a lighter simulation. Turn off Blood in Settings to reduce effects.</p></details>
+</div></section>
+<section><div><small>04 / Workshop</small><h2>Source</h2></div><div><p>Death Race 97 is released under the GNU Affero General Public License v3.0. The source package includes the editable game, the offline build script and automated checks.</p>
+<div class="links"><a href="https://github.com/x87e/death-race-97" target="_blank" rel="noopener">GitHub repository ↗</a><a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">AGPLv3 licence ↗</a></div></div></section>
+<section><div><small>05 / Radio desk</small><h2>Contact</h2></div><div>
+<p>Found a bug? Include the district, driver, device, browser and graphics setting so the problem is easier to reproduce.</p><a href="mailto:hello@bozki.co">hello@bozki.co</a></div></section>
+<footer><span>Death Race 97 &nbsp; / &nbsp; Dox Warehouse</span><a class="back" href="index.html">Return to grid ↑</a></footer>
+</main>
+<script>
+const button=document.getElementById('installButton'),statusLine=document.getElementById('status');
+let offer=null;
+function installed(){
+ button.disabled=true;button.textContent='Installed';statusLine.textContent='The game is running as an installed app.'
+}
+const hosted=/^https?:$/.test(location.protocol);
+if(location.protocol==='blob:')document.querySelectorAll('.back').forEach(a=>a.onclick=e=>{e.preventDefault();history.back()});
+if(!hosted||!window.isSecureContext){
+ button.hidden=true;button.style.display='none';statusLine.textContent='Offline file or insecure address. See the installation instructions below.'
+}else if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)installed();
+else{
+ statusLine.textContent='If your browser does not offer an install prompt, use its menu.';
+ button.textContent='Show install steps';
+ window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();offer=e;button.textContent='Install Death Race 97';statusLine.textContent='Ready to install.'
+ });
+ window.addEventListener('appinstalled',installed);
+ button.onclick=async()=>{
+  if(!offer){document.getElementById('help').scrollIntoView({block:'center'});statusLine.textContent='Use your browser menu to install the game or add it to your home screen.';return}
+  const event=offer;offer=null;
+  try{await event.prompt();const result=await event.userChoice;if(result.outcome==='accepted'){installed();return}}catch{}
+  button.textContent='Show install steps';statusLine.textContent='You can install later from your browser menu.'
+ }
+}
+if(hosted&&window.isSecureContext&&'serviceWorker' in navigator){
+ navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+  document.getElementById('cache').textContent='Offline game files ready.'
+ }).catch(()=>document.getElementById('cache').textContent='Offline installation unavailable. Check the connection and reload.')
+}
+</script></body></html>

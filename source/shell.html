@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#101110"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>Death Race 97 · V17</title>
+<style>
+/* GAME_CSS */
+</style></head><body>
+<canvas id="hd" hidden></canvas><span id="warning" hidden>Software rendering · WebGL unavailable</span><canvas id="world"></canvas><div id="shade"></div><div id="ui"></div><div id="hud" hidden><div id="top"></div><div id="notice"></div><div id="dash"></div><canvas id="radar" width="510" height="434" onclick="tapMap(event)" title="M · District map / Wheel · Zoom"></canvas><div id="touch"></div></div><div id="grain"></div>
+<div id="loader" hidden role="status" aria-live="polite">
+ <div class="plate">
+  <div class="load-head"><span>⚠ &nbsp; DANGER</span><small>DR–97 &nbsp; // &nbsp; CROSSING</small></div>
+  <svg viewBox="0 0 660 174" aria-hidden="true" fill="#11110c">
+   <path d="M0 150H660V157H0zM0 143h37v2H0zm89 0h55v2H89zm197 0h86v2h-86zm133 0h80v2h-80z"/>
+   <g id="gospel">
+    <path d="M3 88l47-9 38-30h73l25 29 58 10 9 19 15-14-2 31-33 6H18L5 113ZM0 76h58v7H3zM24 77L16 58h8l10 19zm119-28 7-19h10l5 19zM135 31v-8h32v8zm-5-4v-4h80v4zm-25 24L86 6h3l20 44zm49 20h13l18-12h6l-4 8-22 12z"/>
+    <path fill="#ffca22" d="M99 55h25v21H70zm32 0h25l19 22h-44zm94 38h17l2 7h-19zM8 95h17v5H8z"/>
+    <path d="M81 75l26-21h4L86 76zm19 1 21-18v5l-15 13zm36-24 21 26h-6l-18-22zM15 119H0v-7h22zm7 6H3v-3h19z"/>
+    <g fill="#11110c" stroke="#ffca22" stroke-width="3">
+     <circle cx="56" cy="125" r="26"/><circle cx="211" cy="125" r="26"/>
+     <circle cx="56" cy="125" r="12"/><circle cx="211" cy="125" r="12"/>
+    </g>
+    <path fill="#ffca22" d="M108 88h6v7h8v6h-8v13h-6v-13h-8v-6h8zm-25 34h95v2H83z"/>
+   </g>
+   <g id="crossing" transform="translate(566,0)">
+    <circle cy="52" r="13"/>
+    <path d="M-12 66q12-5 24 0l16-19-3-24 8-3 8 30-23 36-3 18 10 35 10 3v7H15L-1 116-17 149h-20v-7l11-4 9-35-3-22-23-20-5-32 9-2 8 26zM-7 35l-4-23h8l2 21zm14-1 6-21 7 5-9 18z"/>
+   </g>
+   <g id="impact">
+    <circle cx="611" cy="27" r="13"/><path d="M559 84l15-31 24-1 18 19-9 8-17-11-6 23-8-8-4 8-5-9zM568 110l10-7 3 7 8-9 14 4 19 28 12 2v7h-20l-16-19-15 26h-20v-7l11-4zM528 49l-33-11-10-18 9-5 10 15 31 7zM542 91l-6-26 14 11 11-36 3 33 14-4-18 31zM625 45l20-11-2 8zm-5 7 24 3-5 6z"/>
+   </g>
+  </svg>
+  <div class="meter"><div id="loadbar"></div></div>
+  <div class="load-line"><span id="loadname"></span><b id="loadpc"></b></div>
+ </div>
+</div>
+<script>
+/* GAME_JS */
+</script></body></html>
