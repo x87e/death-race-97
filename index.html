@@ -5907,13 +5907,13 @@ function cameraStep(){const t=time,dt=cameraClock===null?0:clamp(t-cameraClock,0
 // ---- Top-down: an angled, high view that swings round behind the car's heading
 // and pulls back as speed rises, looking a little ahead of the car.
 const TOP_DOWN={
- height:21,          // Camera height above the car at rest (m).
- back:10.5,          // Horizontal distance behind the look point at rest (m).
+ height:16,          // Camera height above the car at rest (m).
+ back:12.5,          // Horizontal distance behind the look point at rest (m).
  zoomPerMs:.012,     // Extra height and distance per m/s of speed (fraction).
  lead:.2,            // Look this many seconds ahead of the car...
  leadMax:7,          // ...but never more than this many metres.
  turnRate:2.4,       // How quickly the view swings round to the heading (per second).
- centre:.5           // Screen row (fraction of height) the look point sits on.
+ centre:.6           // Screen row (fraction of height) the look point sits on (lower = more road ahead).
 };
 let topDownYaw=null;
 function topDownCamera(f){
