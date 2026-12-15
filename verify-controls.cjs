@@ -84,14 +84,14 @@ function boot(blocked=false){
  down('KeyX');run('tick(1/60)');up('KeyX');assert.equal(run('me.ammo[0]'),119);
  tap('KeyB');assert.ok(run('wideMap'));tap('KeyM');assert.ok(run('wideMap'));
  tap('KeyZ');assert.equal(run('zoom'),1.2);
- down('KeyP');down('KeyP',{repeat:true});up('KeyP');assert.equal(run('save.view'),0);
+ down('KeyP');down('KeyP',{repeat:true});up('KeyP');assert.equal(run('save.view'),3); // Bonnet -> Cinematic (five cameras).
  tap('KeyO');assert.equal(run('mode'),'pause');tap('KeyO');assert.equal(run('mode'),'race');
  tap('Escape');run('openSettings()');tap('Escape');assert.equal(run('mode'),'pause');
  run('menu();guide()');assert.match(nodes.ui.innerHTML,/Keyboard · Custom/);assert.match(nodes.ui.innerHTML,/Press B or tap/);
 }
 {
  const {run,tap}=boot();
- assert.equal(run('scheme'),'Custom');assert.ok(run("hint('KeyW')==='I'&&zoom===1.2&&save.view===0"));
+ assert.equal(run('scheme'),'Custom');assert.ok(run("hint('KeyW')==='I'&&zoom===1.2&&save.view===3"));
  run('openSettings();resetControls()');tap('Escape');assert.equal(run("hint('KeyW')"),'W');
  const {run:blocked,nodes}=boot(true);
  blocked("openSettings();chooseScheme('Alternative')");assert.match(nodes.saveState.textContent,/unavailable/);

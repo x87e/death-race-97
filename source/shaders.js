@@ -3,6 +3,7 @@ const vertexShader=`
  attribute vec3 pos,nor,col;
  attribute float mat;
  uniform vec4 pose,eye,lens,light,focus,wheels,body,dent,travel;
+ uniform float tilt;   // Camera pitch, radians down (0 for the level views).
  uniform float pass,loss,flip;
  varying vec3 v,n,k,local;
  varying float type;
@@ -68,7 +69,8 @@ const vertexShader=`
  vec3 q=v-eye.xyz;
  float z=dot(q.xz,vec2(sin(eye.w),cos(eye.w)));
  float x=dot(q.xz,vec2(cos(eye.w),-sin(eye.w)));
- gl_Position=vec4(vec2(x,q.y)*lens.xy+lens.zw*z,1.0002*z-.24,z);
+ float y=q.y*cos(tilt)+z*sin(tilt);z=z*cos(tilt)-q.y*sin(tilt);   // Pitch the view down by tilt.
+ gl_Position=vec4(vec2(x,y)*lens.xy+lens.zw*z,1.0002*z-.24,z);
  }
  }`;
 const fragmentShader=`
@@ -76,7 +78,7 @@ const fragmentShader=`
  varying vec3 v,n,k,local,sh;
  varying float type;
  uniform vec4 eye,lens,light,climate,screen,player,body,dent,redInk;
- uniform float pass;
+ uniform float pass,tilt;
  uniform float aliveCar,region,dust;
  uniform sampler2D grain,depthMap,scene,mirror;
  float noise2(vec2 p){return texture2D(grain,p/256.).r;}
@@ -165,7 +167,9 @@ const fragmentShader=`
  gl_FragColor=vec4(k,alpha);return;}
  vec2 uv=gl_FragCoord.xy/screen.xy;
  vec2 proj=(uv*2.-1.-lens.zw)/lens.xy;
- vec3 ray=normalize(vec3(proj.x*cos(eye.w)+sin(eye.w),proj.y,cos(eye.w)-proj.x*sin(eye.w)));
+ // View ray: undo the camera pitch, then the heading.
+ float ahead=cos(tilt)+proj.y*sin(tilt),rise=proj.y*cos(tilt)-sin(tilt);
+ vec3 ray=normalize(vec3(proj.x*cos(eye.w)+ahead*sin(eye.w),rise,ahead*cos(eye.w)-proj.x*sin(eye.w)));
  vec3 sun=light.xyz;
  float wet=climate.x,red=climate.y;
  vec3 haze=mix(mix(vec3(.94,.664,.43),vec3(.58,.73,.76),wet),vec3(.92,.36,.24),red);

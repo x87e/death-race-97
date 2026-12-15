@@ -16,6 +16,9 @@ function specialBody(o,face,box,pipe,panel,full){
  const paint=dead?'#3b3129':o.color,rubber='#111215',ink='#080b0d',steel='#737d82',bright='#d5d6cc',glass=dead?ink:'#293d4a',
  trim=van?'#b37e19':black?'#303840':'#747d82',red=dead?ink:'#e12715',lamp=dead?ink:'#fff0c8';
  const sides=[-1,1],r=wheelSize(o.id),width=van?.93:1.13;
+ // A custom build (builder.js) swaps these stock parts for its own: fits(slot).
+ const look=o.build?buildLook(o.build):null,fits=slot=>lookFits(look,slot),alloy=look?.alloy,
+  rimStyle=look&&look.wheels!=='stock'?look.wheels:null;
  const wire=(pts,d,c,m=4)=>{for(let j=1;j<pts.length;j++)pipe(pts[j-1],pts[j],d,c,m,full?7:4)};
  const across=(z,y,w)=>[[-w,y,z],[w,y,z]];
  // Transverse stations [z, half-width, shoulder, centre height]. Crown the
@@ -73,11 +76,12 @@ function specialBody(o,face,box,pipe,panel,full){
    disc(-half,half,r,rubber,6);
    if(single)continue;
    disc(half,half+.016,r*.84,'#222224',6);
-   disc(half+.016,half+.024,r*.695,van?'#e6d2a4':bright);
-   disc(half+.024,half+.032,r*.625,black?rubber:van?'#c6a76c':steel);
-   disc(half+.032,half+.055,r*.257,black?ink:bright);
+   disc(half+.016,half+.024,r*.695,alloy||(van?'#e6d2a4':bright));
+   disc(half+.024,half+.032,r*.625,alloy?(rimStyle?ink:alloy):black?rubber:van?'#c6a76c':steel);
+   disc(half+.032,half+.055,r*.257,alloy||(black?ink:bright));
    disc(half+.055,half+.065,r*.122,ink);
-   if(full){
+   if(rimStyle)buildRim(rimStyle,alloy,pipe,face,s,hub+s*(half+.04),r,z,full,10);
+   else if(full){
     let n=silver?28:van?5:12;
     for(let j=0;j<n;j++){
      const a=j*TAU/n,dy=cos(a)*r,dz=sin(a)*r;
@@ -99,13 +103,15 @@ function specialBody(o,face,box,pipe,panel,full){
  // Model-specific details are grouped by damage stage just like regular cars.
  if(silver){
   box(0,.797,2.754,2.085,.285,.08,rubber,6);
+  if(!fits('bumper')){
   box(0,.535,2.763,2.205,.213,.167,'#383c40',6);
   box(0,.713,2.86,2.17,.044,.055,bright,4);
+  }
   box(0,.766,-2.414,2.117,.346,.095,rubber,6);
   box(0,.79,-2.47,.463,.208,.034,'#d17a3c',4);
-  if(full)for(let j=0;j<6;j++)box(0,.71+.036*j,2.8,.84,.011,.021,steel,4);
+  if(full&&!fits('grille'))for(let j=0;j<6;j++)box(0,.71+.036*j,2.8,.84,.011,.021,steel,4);
   for(let s of sides){
-   for(let j=0;j<2;j++)box(s*(.586+.266*j),.829,2.81,.226,.148,.046,lamp,8);
+   if(!fits('lamps'))for(let j=0;j<2;j++)box(s*(.586+.266*j),.829,2.81,.226,.148,.046,lamp,8);
    for(let j=0;j<5;j++)for(let k=0;k<3;k++)box(s*(.351+.14*j),.674+k*.095,-2.474,.123,.076,.051,j===4&&!dead?'#f88715':k||dead?red:bright,k?8:4);
    box(s*1.113,.758,.13,.051,.068,4.57,rubber,6);
    box(s*.74,1.2,-1.631,.59,.213,1.06,steel,4);
@@ -131,15 +137,19 @@ function specialBody(o,face,box,pipe,panel,full){
    pipe([s*.77,.364,-2.29],[s*.77,.364,-2.57],.079,steel);
   }
   panel(3,()=>{
+   if(!fits('roof')){   // Rear-deck reactor: a build's roof or trunk gear takes its place.
    box(0,1.277,-1.666,1.23,.259,.875,rubber,6);
    pipe([0,1.345,-1.61],[0,1.531,-1.61],.437,steel,4,20);
    pipe([0,1.531,-1.61],[0,1.642,-1.61],.312,rubber,6,16);
    pipe([0,1.642,-1.61],[0,1.936,-1.61],.101,bright,4);
+   }
+   if(!fits('bonnet')){
    box(0,1.107,1.98,.965,.119,.599,'#53473a',4);
    for(let j=-2;j<=2;j++){
     let x=j*.166;
     pipe([x,1.119,1.789],[x,1.237,1.789],.067,steel);
     wire([[x,1.21,1.79],[x,1.319,1.9],[x,1.273,2.05],[x,1.172,2.135]],.019,j%2?rubber:'#955528')
+   }
    }
   })
  }else if(black){
@@ -151,17 +161,19 @@ function specialBody(o,face,box,pipe,panel,full){
    face([s*.277,.895,2.178],[s*.96,.875,2.193],[s*.88,.738,2.513],[s*.273,.759,2.524],trim,3);
    face([0,1.047,1.157],[s*.434,1.115,1.146],[s*.262,.889,2.218],[0,.867,2.282],paint,3);
    wire([[s*.525,1.057,1.154],[s*.346,.927,2.083],[s*.181,.738,2.578]],.016,trim);
-   for(let j=0;j<2;j++)box(s*(.479+.211*j),.42,2.707-j*.034,.167,.078,.041,lamp,8);
+   if(!fits('lamps'))for(let j=0;j<2;j++)box(s*(.479+.211*j),.42,2.707-j*.034,.167,.078,.041,lamp,8);
    box(s*1.088,.654,2.078,.041,.057,.235,dead?ink:'#ffb22d',8);
    box(s*1.102,.587,-.05,.053,.044,4.017,trim,4);
    wire([[s*.041,1.476,-.826],[s*.041,1.476,.087]],.02,rubber);
    if(full)for(let j=0;j<5;j++)wire([[s*.951,1.159,-1.39+j*.09],[s*.992,1.061,-1.481+j*.09]],.017,trim)
   }
+  if(!fits('grille')){   // Scanner bar: a build grille takes its place.
   box(0,.744,2.543,.827,.119,.087,ink,6);
   for(let j=-5;j<=5;j++)box(j*.068,.744,2.591,.06,.068,.024,dead?ink:'#790d09',dead?6:9);
+  }
   box(0,.775,-2.533,1.954,.258,.082,rubber,6);
   for(let s of sides)for(let j=0;j<7;j++)box(s*(.238+j*.108),.786,-2.578,.089,.107,.017,dead?ink:'#951012',8);
-  panel(4,()=>{
+  if(!fits('wing'))panel(4,()=>{
    for(let s of sides)box(s*.845,1.084,-2.28,.087,.201,.221,paint,3);
    box(0,1.179,-2.309,2.185,.068,.264,paint,3)
   })
@@ -175,11 +187,15 @@ function specialBody(o,face,box,pipe,panel,full){
   for(let s of sides){
    let x=s*.715;
    pipe([x,1.021,1.68],[x,1.021,2.139],.197,paint,3,18);
+   if(!fits('lamps')){
    pipe([x,1.021,2.138],[x,1.021,2.171],.169,bright,4,20);
    pipe([x,1.021,2.17],[x,1.021,2.209],.133,lamp,8,20,.115);
    pipe([x,.748,2.078],[x,.748,2.142],.06,dead?ink:'#ff6f24',8);
+   }else pipe([x,1.021,2.138],[x,1.021,2.15],.17,'#151718',6,20);   // Blanked lamp pods.
+   if(!fits('grille')){
    box(s*.352,.731,2.102,.531,.123,.054,rubber,6);
    for(let j=0;j<3;j++)box(s*.352,.696+.033*j,2.134,.503,.009,.017,steel,4);
+   }
    box(s*.783,.848,-2.236,.121,.324,.075,rubber,6);
    box(s*.783,.841,-2.283,.093,.229,.023,red,8);
    wire([[s*.932,.891,-2.03],[s*.932,.89,.839],[s*.909,.899,1.92]],.014,trim);
@@ -187,7 +203,7 @@ function specialBody(o,face,box,pipe,panel,full){
    let P=(z,y)=>[s*(.91-(y-base)*.108),y,z];
    let corners=[P(-2.028,1.347),P(-1.955,1.982),P(-.431,1.982),P(-.452,1.347)];
    wire([...corners,corners[0]],.022,trim);
-   if(full){
+   if(full&&!o.build?.text?.trim()){
     const letters=['111100111001111','111100100100111','110101110101101','010101111101101','110101110100100'];
     for(let l=0;l<5;l++)for(let j=0;j<15;j++)if(letters[l][j]==='1'){
      let u=(l*4+j%3-9)*.071,z=-1.27+s*u,y=1.732+u*.164-Math.floor(j/3)*.048;
@@ -200,7 +216,7 @@ function specialBody(o,face,box,pipe,panel,full){
     }
    }
   }
-  panel(4,()=>{
+  if(!fits('roof'))panel(4,()=>{
    for(let s of sides){
     for(let y of [2.148,2.338])wire([[s*.677,y,-1.984],[s*.677,y,-.904]],.025,rubber);
     for(let z of [-1.984,-.904]){
@@ -215,7 +231,14 @@ function specialBody(o,face,box,pipe,panel,full){
  }
  panel(5,()=>box(0,van?.553:.473,van?-2.254:black?-2.547:-2.46,van?1.95:2.16,van?.099:.178,.165,van?steel:rubber,van?4:6));
  if(van)box(0,.562,2.156,1.994,.104,.136,steel,4);
- if(o.kit)panel(4,()=>{
+ if(look){
+  // Build parts sit on this body's own measurements (BUILD_BASES in builder.js).
+  const d=buildDims(o.id,{});
+  regularLook(look,{box,pipe,face,panel,d,dead,paint,full,far:false,id:o.id});
+  buildExtras(look,{box,pipe,face,panel,d,dead,paint,full,far:false,id:o.id});
+  if(o.build.text?.trim())for(const s of sides)panel(s<0?1:2,()=>buildSideText(o.build.text,(x,y,z,w,h,l,c,m)=>{if(Math.sign(x)===s)box(x,y,z,w,h,l,c,m)},d.doorX+buildTextLift(o.build),d.doorY,d.doorZ,1.5,buildTextColour(o.build.trim==='armour'?'#77756c':paint)))
+ }
+ if(o.kit&&!fits('wing'))panel(4,()=>{
   let h=van?2.59:black?1.405:1.963,z=van?-2.104:-2.303;
   for(let s of sides)box(s*.806,h-.266,z,.056,.521,.083,steel,4);
   box(0,h,z,2.257,.077,.218,paint,3)

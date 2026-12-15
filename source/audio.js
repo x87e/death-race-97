@@ -1,5 +1,6 @@
 // Death Race 97 | 22.05 kHz mono samples, mixed in stereo at the device rate.
 // No simulation random draws or remote audio requests. See audio/CREDITS.md.
+// What the hell is going on?! Talk about obfuscated ffs...
 const samples=/* AUDIO_BANK */{};
 const mixLabels={engines:'Engines',effects:'Effects',ambient:'Ambience',signals:'Alerts'};
 for(const [id,value] of Object.entries({engines:82,effects:85,ambient:64,signals:66})){

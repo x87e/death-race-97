@@ -129,8 +129,16 @@ function makeEngine(surface){
  if(isSpecial(o.id))return specialBody(o,face,box,pipe,panelAt,rich);
  let style=drivers[o.id][2],truck=style==='truck',sport=style==='sport',van=style==='van',dead=o.hp<=0,paint=dead?'#382c24':o.color;
  const dogStar=o.id===4;
+ // Garage riders' own front, bonnet and roof gear (riders.js), or the player's custom build
+ // (builder.js); undefined for every other car. fits(slot): is that stock part replaced?
+ const look=o.build?buildLook(o.build):REGULAR_LOOKS[o.id],fits=slot=>lookFits(look,slot);
+ const alloy=look?.alloy,rimStyle=look?.custom&&look.wheels!=='stock'?look.wheels:null;
  let R=truck?.58:.465,Y=truck?.21:0,T=dogStar?1.62:van?2.12:truck?1.94:sport?1.28:1.53,back=dogStar?-1.08:van?-2.08:truck?-.76:sport?-1.88:-1.59;
  let length=sport?2.56:2.4,axle=1.55,top=1.09+Y;
+ // Siren's Shark Bait buggy (riders.js) is built from the same helpers as
+ // every regular car: bevelled lofts, breakaway stages and the shared wheels.
+ if(o.id===SIREN)return sharkBaitMesh({face,box,pipe,join,cap,loft,panelAt,wheelAndArch,rich,far,dead,paint,o,
+  colours:{steel,iron,black,tire,rust,amber,white,lamp}});
  // Dog Star was built from a salvage tug. Keep the twin turbine housings
  // and swept stabilisers legible at all distances and under a respray.
  if(dogStar){
@@ -177,11 +185,56 @@ function makeEngine(surface){
  }
  if(s===1&&sport&&!dogStar)box(0,1.29,-2.04,2.36,.08,.48,iron,4)
  }
+ if(look)regularLook(look,{box,pipe,face,panel:(k,fn)=>fn(),d:lookDims(),dead,paint,full:false,far:true});
+ if(look?.custom)buildExtras(look,{box,pipe,face,panel:(k,fn)=>fn(),d:lookDims(),dead,paint,full:false,far:true,id:o.id});
  return
  }
  function panelAt(k,fn){
  let start=data.length;fn();
  for(let j=start+9;j<data.length;j+=10)data[j]+=32*k
+ }
+ // One road wheel and its riveted arch: s is the side (-1 left, +1 right),
+ // a is the end (-1 rear, +1 front). Shared by every regular car and Shark Bait.
+ // This body's dimensions for regularLook() (riders.js). Roof edges use the
+ // same formulas as rb / rf below (computed here so the far outline can use them).
+ function lookDims(){
+  const roofBack=back+(dogStar?.43:van?.09:truck?.17:.68),roofFront=dogStar?.19:sport?-.14:.24;
+  const dims={L:length,Y,top,T,rf:roofFront,rb:roofBack,cab:sport?1.02:.88,back,truck,van,sport};
+  return o.build?buildDims(o.id,dims):dims
+ }
+ function wheelAndArch(s,a){
+ let z=a*axle,x=s*1.009;
+ pipe([0,R,z],[x,R,z],.117,iron);
+ // Separate concentric rings and shoulders give each tyre a rounded sidewall.
+ let wheelStart=data.length;let rings=[[.74,.83],[.79,.97],[.86,1],[1.17,1],[1.24,.94],[1.257,.78],[1.246,.675],[1.27,.645],[1.274,.575],[1.225,.52]];
+ let prevRing,count=rich?32:12;
+ for(let [i,[xx,rr]] of rings.entries()){
+ let curr=Array.from({length:count},(_,j)=>[s*xx,R+R*rr*sin(j*TAU/count),z+R*rr*cos(j*TAU/count)]);
+ if(prevRing)join(prevRing,curr,i>=7?alloy||steel:tire,i>=7?4:6);prevRing=curr
+ }
+ cap(prevRing,black,6);
+ pipe([s*1.2,R,z],[s*1.31,R,z],R*.215,alloy||steel,4,10);
+ pipe([s*1.31,R,z],[s*1.324,R,z],R*.136,iron,4,8);
+ if(rimStyle)buildRim(rimStyle,alloy,pipe,face,s,s*1.24,R,z,rich);
+ if(rich)for(let j=0;j<27;j++){
+ let a=j*TAU/27;
+ let v=(x,u,r)=>[s*x,R+r*sin(u),z+r*cos(u)];
+ face(v(.87,a,R+.006),v(1.18,a+.045,R+.006),v(1.18,a+.109,R+.006),v(.87,a+.063,R+.006),black,6)
+ }
+ if(rich&&!rimStyle)for(let j=0;j<10;j++){
+ let u=j*TAU/10,y=sin(u)*R,w=cos(u)*R;
+ pipe([s*1.24,R+y*.135,z+w*.135],[s*1.25,R+y*.56,z+w*.56],.036,j%2?iron:alloy||steel,4,5,.053);
+ pipe([s*1.264,R+y*.61,z+w*.61],[s*1.287,R+y*.61,z+w*.61],.014,black,6,5)
+ }
+ for(let i=wheelStart+9;i<data.length;i+=10)data[i]+=10;
+ let r=R+.084,steps=rich?14:7;
+ for(let j=0;j<steps;j++){
+ let u=-.17+j*(PI+.34)/steps,v=u+(PI+.34)/steps;
+ let point=(x,t,d)=>[s*x,R+sin(t)*d,z+cos(t)*d];
+ face(point(.94,u,r),point(.94,v,r),point(1.28,v,r),point(1.28,u,r),paint,3);
+ face(point(1.28,u,r),point(1.28,v,r),point(1.28,v,r-.055),point(1.28,u,r-.055),iron,4);
+ if(rich&&j%2)pipe(point(1.28,u,r-.026),point(1.295,u,r-.026),.017,steel,4,6)
+ }
  }
  // Each door carries a removable steel skin, with recessed latches, corner
  // bolts and overlapping sill protection. Components break away in sequence.
@@ -253,7 +306,8 @@ function makeEngine(surface){
  face([s*1.069,.55+Y,-.82],[s*1.054,top-.14,-.72],[s*1.052,top-.12,.64],[s*1.066,.58+Y,.84],s>0?paint:'#654734',3);
  if(rich){
  // Painted stencil numerals riveted into the door.
- panelAt(s<0?1:2,()=>{
+ if(o.build?.text?.trim())panelAt(s<0?1:2,()=>buildSideText(o.build.text,(x,y,z,w,h,l,c,m)=>{if(Math.sign(x)===s)box(x,y,z,w,h,l,c,m)},1.134+buildTextLift(o.build),.786+Y,-.2,1.45,buildTextColour(o.build.trim==='armour'?'#77756c':paint)));
+ else panelAt(s<0?1:2,()=>{
  let digits=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001010010010','111101111101111','111101111001111'];
  for(let j=0;j<2;j++){
  let code=digits[+(String([97,23,61,13,84,52,77,40,18,26,66,38,46,73,86,31][o.id]||97)[j])];
@@ -264,47 +318,17 @@ function makeEngine(surface){
  for(let j=0;j<4;j++)pipe([s*1.09,.54+Y,.28+j*.115],[s*1.09,.78+Y,.39+j*.115],.029,iron);
 
  }
- for(let a of [-1,1]){
- let z=a*axle,x=s*1.009;
- pipe([0,R,z],[x,R,z],.117,iron);
- // Separate concentric rings and shoulders give each tyre a rounded sidewall.
- let wheelStart=data.length;let rings=[[.74,.83],[.79,.97],[.86,1],[1.17,1],[1.24,.94],[1.257,.78],[1.246,.675],[1.27,.645],[1.274,.575],[1.225,.52]];
- let prevRing,count=rich?32:12;
- for(let [i,[xx,rr]] of rings.entries()){
- let curr=Array.from({length:count},(_,j)=>[s*xx,R+R*rr*sin(j*TAU/count),z+R*rr*cos(j*TAU/count)]);
- if(prevRing)join(prevRing,curr,i>=7?steel:tire,i>=7?4:6);prevRing=curr
- }
- cap(prevRing,black,6);
- pipe([s*1.2,R,z],[s*1.31,R,z],R*.215,steel,4,10);
- pipe([s*1.31,R,z],[s*1.324,R,z],R*.136,iron,4,8);
- if(rich)for(let j=0;j<27;j++){
- let a=j*TAU/27;
- let v=(x,u,r)=>[s*x,R+r*sin(u),z+r*cos(u)];
- face(v(.87,a,R+.006),v(1.18,a+.045,R+.006),v(1.18,a+.109,R+.006),v(.87,a+.063,R+.006),black,6)
- }
- if(rich)for(let j=0;j<10;j++){
- let u=j*TAU/10,y=sin(u)*R,w=cos(u)*R;
- pipe([s*1.24,R+y*.135,z+w*.135],[s*1.25,R+y*.56,z+w*.56],.036,j%2?iron:steel,4,5,.053);
- pipe([s*1.264,R+y*.61,z+w*.61],[s*1.287,R+y*.61,z+w*.61],.014,black,6,5)
- }
- for(let i=wheelStart+9;i<data.length;i+=10)data[i]+=10;
- let r=R+.084,steps=rich?14:7;
- for(let j=0;j<steps;j++){
- let u=-.17+j*(PI+.34)/steps,v=u+(PI+.34)/steps;
- let point=(x,t,d)=>[s*x,R+sin(t)*d,z+cos(t)*d];
- face(point(.94,u,r),point(.94,v,r),point(1.28,v,r),point(1.28,u,r),paint,3);
- face(point(1.28,u,r),point(1.28,v,r),point(1.28,v,r-.055),point(1.28,u,r-.055),iron,4);
- if(rich&&j%2)pipe(point(1.28,u,r-.026),point(1.295,u,r-.026),.017,steel,4,6)
- }
- }
+ for(let a of [-1,1])wheelAndArch(s,a);
  for(let a of [-1,1]){
  let z=a*length;
  pipe([s*.85,.48+Y,z],[s*1.1,.57+Y,z-a*.24],.078,steel);
  pipe([s*.45,.33+Y,z+a*.09],[s*.46,.94+Y,z+a*.02],.052,iron);
  }
  if(truck||van){
+ if(look?.exhaust!=='chimney'&&!look?.stackGone){
  pipe([s*.94,1,-.925],[s*.94,T+.32,-.925],.092,steel,4,12);
  pipe([s*.94,T+.32,-.925],[s*.94,T+.44,-1.06],.095,black);
+ }
  }else{
  for(let j=0;j<3;j++)pipe([s*(.74-j*.113),top-.114,1.22],[s*(.74-j*.113),top-.134,1.7],.035,iron)
  }
@@ -412,7 +436,9 @@ function makeEngine(surface){
  }
  box(0,Y+.94,rear-.089,.591,.021,.022,lightColor,8);
 
- for(let a of [1]){
+ // Dog Star has its own tug-boat nose (riders.js) instead of this grille and round headlamps.
+ if(dogStar)dogStarFront(box,pipe,panelAt,length,dead,rich,{lamps:look?.custom&&look.lamps!=='stock',bumper:look?.custom&&look.bumper!=='stock'});
+ for(let a of dogStar||fits('front')?[]:[1]){
  let z=a*length;
  pipe([-1,.53+Y,z+a*.055],[1,.53+Y,z+a*.055],.084,steel,4,8);
  box(0,.748+Y,z,1.87,.293,.084,black,6);
@@ -437,10 +463,14 @@ function makeEngine(surface){
    for(let s of [-1,1])pipe([s*.42,1.48,-2.12],[s*.42,1.89,-2.25],.05,steel);
    box(0,1.92,-2.25,2.31,.08,.39,iron,4)
   }
- }else if(o.kit||sport){
+ }else if((o.kit||sport&&(!look||look.custom))&&!look?.ownWing){
  for(let s of [-1,1]){pipe([s*.77,top,-1.97],[s*.8,top+.4,-2.24],.047,steel);box(s*1.123,top+.43,-2.21,.043,.25,.515,paint,3)}
  box(0,top+.41,-2.21,2.26,.076,.38,iron,4)
- }else{
+ }
+ // The wing and the roof light row are independent: a car can carry both. The light
+ // row is Default on every starter (Dog Star included); Custom swaps it for other roof
+ // gear or takes it off with None. Garage unlockables carry their own roof gear instead.
+ if(!fits('roof')&&(!look||look.custom)){
  let z=rf-.08;
  pipe([-.79,T+.14,z],[.79,T+.14,z],.046,iron);
  for(let j=-2;j<=2;j++){
@@ -459,7 +489,7 @@ function makeEngine(surface){
  pipe([s*.77,T+.035,rb],[-s*.69,top+.03,back-.065],.039,iron);
  pipe([s*.72,T+.031,rb],[s*.74,T+.037,rf],.04,iron);
  pipe([s*.792,top-.006,.98],[s*.812,top-.069,1.93],.028,black);
- for(let f of [1]){
+ for(let f of dogStar||fits('bumper')?[]:[1]){
  let z=length*f;
  pipe([s*.48,Y+.406,z+f*.135],[s*.98,Y+.405,z+f*.135],.087,iron,4,10);
  pipe([s*.976,Y+.406,z+f*.135],[s*1.178,Y+.456,z-f*.32],.086,steel,4,10);
@@ -485,22 +515,22 @@ function makeEngine(surface){
  box(s*(.914-.152*t),y,z-.074,.092,.06,.044,steel,4)
  }
  }
- if(truck||van){
+ if((truck||van)&&look?.exhaust!=='chimney'&&!look?.stackGone){
  for(let i=0;i<8;i++)pipe([s*.94,T-.16+i*.057,-.925],[s*.94,T-.139+i*.057,-.925],.11,iron,4,10);
  }else if(!sport){
  pipe([s*.85,top+.013,-1.67],[s*.75,top-.027,-2.26],.054,iron);
  }
  }
- for(let side of [1]){
+ for(let side of dogStar?[]:[1]){
  let z=length*side;
- for(let j=0;j<5;j++)box(0,Y+.651+j*.047,z+side*.079,.81,.015,.035,iron,4);
+ if(!fits('front'))for(let j=0;j<5;j++)box(0,Y+.651+j*.047,z+side*.079,.81,.015,.035,iron,4);
  if(rich)for(let j=0;j<7;j++)box(-.33+j*.11,Y+.302,z-.09*side,.043,.17,.46,black,6);
  }
  if(rich&&!sport){
  let x=-.86;
  pipe([x,top,-1.87],[x+.091,T+.81,-2.06],.014,black,4,5);
  pipe([x,top,-1.87],[x+.011,top+.19,-1.891],.038,steel);
- if(truck){
+ if(truck&&!fits('roof')){ // Spare wheel in the bed (look trucks carry their own bed equipment).
  pipe([0,top+.046,-1.46],[0,top+.31,-1.46],.492,black,6,20);
  pipe([0,top+.313,-1.46],[0,top+.33,-1.46],.282,steel,4,14);
  }else if(!van){
@@ -513,7 +543,9 @@ function makeEngine(surface){
  box(s*.912,.39,2.33,.41,.058,.64,iron,4)
  }}
  if(truck)box(0,top+.012,-1.52,1.68,.021,1.16,iron,6);
- if(!sport)panelAt(3,()=>{
+ if(look)regularLook(look,{box,pipe,face,panel:panelAt,d:lookDims(),dead,paint,full:rich,far:false,id:o.id});
+ if(look?.custom)buildExtras(look,{box,pipe,face,panel:panelAt,d:lookDims(),dead,paint,full:rich,far:false,id:o.id});
+ if(!fits('bonnet')&&!sport)panelAt(3,()=>{
  loft([[1.05,.34,top-.11,top+.13,.09],[1.42,.388,top-.1,top+.225,.07],[1.86,.372,top-.12,top+.178,.08]],steel,4);
  box(0,top+.077,1.869,.583,.115,.019,black,6)
  });
@@ -730,7 +762,7 @@ function makeEngine(surface){
  const r=rng(1899+save.map),neon=save.map===1?'#66e5ff':amber;
  for(let i=3;i<track.length;i+=12){
  let p=at(i),s=(i-3)%24?1:-1;
- place(offset(p,s*15.5));
+ place(offset(p,roadside(s*15.5)));
  for(let k=-3;k<=3;k++){
  let z=k*2.33;
  pipe([0,0,z],[s*.27,2.32,z],.063,iron,7,5);
@@ -751,27 +783,28 @@ function makeEngine(surface){
  // Rock cuts with projecting aerial arrays.
  for(let s of [-1,1]){
  for(let j=0;j<4;j++){
- let x=s*(21+r()*6),z=6*j-12,top=(.37+r())*h;
+ let x=roadside(s*(21+r()*6)),z=6*j-12,top=(.37+r())*h;
  outcrop(x,z,6.28,top+2,s*1.42)
  }}
  continue
  }
  for(let s of [-1,1]){
- let x=15*s;
+ let x=roadside(15*s);
  box(x,h*.5,0,1.2,h,1.4,iron);
  pipe([x,3,0],[x*.53,h,0],.39,steel,7,6);
  for(let j=0;j<6;j++)box(x,1+j*1.27,0,1.29,.141,1.48,j%2?amber:steel,j%2?8:4)
  }
  for(let s of [-1,1]){
  let z=s*1.85;
- box(0,h,z,39,.43,.49,iron);
- box(0,h+2.42,z,39,.24,.31,steel);
- for(let j=-8;j<8;j++)pipe([j*2.4,h+(j%2===0?0:2.45),z],[(j+1)*2.4,h+(j%2!==0?0:2.45),z],.117,rust,7,5);
- box(0,h-.25,z,33,.074,.08,neon,8)
+ const span=39+2*ROAD_WIDENING,bays=Math.ceil((19.2+ROAD_WIDENING)/2.4); // Deck reaches the moved piers.
+ box(0,h,z,span,.43,.49,iron);
+ box(0,h+2.42,z,span,.24,.31,steel);
+ for(let j=-bays;j<bays;j++)pipe([j*2.4,h+(j%2===0?0:2.45),z],[(j+1)*2.4,h+(j%2!==0?0:2.45),z],.117,rust,7,5);
+ box(0,h-.25,z,33+2*ROAD_WIDENING,.074,.08,neon,8)
  }
  if(!save.map){
  for(let j=-1;j<=1;j++){
- pipe([-25,h+1.1,j],[25,h+1.1,j],.46,j?steel:rust,7,10);
+ pipe([-25-ROAD_WIDENING,h+1.1,j],[25+ROAD_WIDENING,h+1.1,j],.46,j?steel:rust,7,10);
  for(let k=-3;k<=3;k++)pipe([k*5,h+1.1,j],[k*5+.3,h+1.1,j],.55,iron,4,10)
  }
  }else{
@@ -784,7 +817,7 @@ function makeEngine(surface){
  }
  }
  for(let p of props){
- if(dist(nearest(p),p)>72)continue;
+ if(dist(nearest(p),p)>72+ROAD_WIDENING)continue;
  place(p);
  let w=p.w*.46;
  if(save.map===0&&p.t%3!==0){
@@ -836,7 +869,7 @@ function makeEngine(surface){
  function verge(){
  let rnd=rng(747);
  for(let i=0;i<(tier===3?1200:560);i++){
- let q=offset(at(i),(rnd()>.5?1:-1)*(11+24*rnd()**2),rnd()*6);
+ let q=offset(at(i),roadside((rnd()>.5?1:-1)*(11+24*rnd()**2)),rnd()*6);
  place(q);
  let size=.18+rnd()*.72;
  for(let j=0;j<7;j++){
@@ -905,8 +938,7 @@ function makeEngine(surface){
  function roadFeatures(){
   for(let o of hazards){
    place(o);
-   warningPlate(o.kind,(points,color,y)=>cap(points.map(([x,z])=>[x,y,z]),color,color===hazardInk[o.kind]?8:5),
-    (x,z)=>pipe([x,.09,z],[x,.57,z],.19,'#c3b5a2',4,5,.005))
+   hazardMesh(o.kind,box,pipe,face,true)
   }
   if(carrier){
    place(carrier);mothership(box,disc);
@@ -917,16 +949,16 @@ function makeEngine(surface){
     }
     for(let j=-3;j<=3;j++){
      let z=j*6;
-     pipe([s*10.53,5.5,z],[s*7.9,7.71,z],.29,steel);
-     pipe([s*10.4,.23,z],[s*10.4,6.1,z],.117,'#afffe0',8);
+     pipe([roadside(s*10.53),5.5,z],[roadside(s*7.9),7.71,z],.29,steel);
+     pipe([roadside(s*10.4),.23,z],[roadside(s*10.4),6.1,z],.117,'#afffe0',8);
      for(let k=0;k<4;k++){
-      let x=s*(10.1-.06*k),y=1.42+.085*k;
-      pipe([s*10.2,y,z],[x,y+.14,z+.45],.049,'#ccbc92',6,5);
-      pipe([s*10.2,y,z],[x,y+.14,z-.45],.049,'#ccbc92',6,5)
+      let x=roadside(s*(10.1-.06*k)),y=1.42+.085*k;
+      pipe([roadside(s*10.2),y,z],[x,y+.14,z+.45],.049,'#ccbc92',6,5);
+      pipe([roadside(s*10.2),y,z],[x,y+.14,z-.45],.049,'#ccbc92',6,5)
      }
-     pipe([s*10.2,.98,z],[s*10.1,2.22,z],.088,'#adae87');
-     oval(s*10.1,2.46,z,.34,.54,.42,'#b2b696');
-     for(let dir of [-1,1])oval(s*9.84,2.46,z+dir*.17,.11,.16,.13,black,5,6,3)
+     pipe([roadside(s*10.2),.98,z],[roadside(s*10.1),2.22,z],.088,'#adae87');
+     oval(roadside(s*10.1),2.46,z,.34,.54,.42,'#b2b696');
+     for(let dir of [-1,1])oval(roadside(s*9.84),2.46,z+dir*.17,.11,.16,.13,black,5,6,3)
     }
    }
   }
@@ -1033,23 +1065,28 @@ function makeEngine(surface){
  }
  for(let p of track){
  let q=at(p.i+1);
- quad(p,q,-10.8,10.8,.033,course[4],1);
+ quad(p,q,-roadside(10.8),roadside(10.8),.033,course[4],1);
  for(let s of [-1,1]){
- quad(p,q,s*9.74,s*9.89,.044,'#e7dabe',2);
- quad(p,q,s*10.08,s*10.76,.045,p.i%2?rust:'#b9ac91',2);
- for(let x of [3.4,5.1])quad(p,q,s*x,s*(x+.42),.042,'#322f2c',1)
+ quad(p,q,roadside(s*9.74),roadside(s*9.89),.044,'#e7dabe',2);
+ quad(p,q,roadside(s*10.08),roadside(s*10.76),.045,p.i%2?rust:'#b9ac91',2);
+ if(p.i%2)quad(p,q,s*LANE_WIDTH/2-.104,s*LANE_WIDTH/2+.104,.05,'#edac48',2) // Dashed lane divider.
  }
- if(p.i%2)quad(p,q,-.104,.104,.05,'#edac48',2);
+ for(let lane=-1;lane<=1;lane++)for(let s of [-1,1]){
+ const x=lane*LANE_WIDTH+s*1.3; // Worn wheel tracks either side of each lane's centre.
+ quad(p,q,x-.21,x+.21,.042,'#322f2c',1)
+ }
  }
  for(let [i,g] of gates.entries()){
  place(g);
  for(let s of [-1,1]){
- pipe([s*12,0,0],[s*12,8.5,0],.215,iron);
- for(let j=0;j<4;j++)pipe([s*12,1+j*1.9,0],[s*12,1.61+j*1.9,0],.24,amber,8);
- pipe([s*12,5.6,0],[s*9.2,8.5,0],.155,steel);
+ const x=roadside(s*12);
+ pipe([x,0,0],[x,8.5,0],.215,iron);
+ for(let j=0;j<4;j++)pipe([x,1+j*1.9,0],[x,1.61+j*1.9,0],.24,amber,8);
+ pipe([x,5.6,0],[roadside(s*9.2),8.5,0],.155,steel);
  }
- box(0,8.5,0,25,.88,.58,iron);
- for(let j=-11;j<=11;j++)box(j,8.46,0,.76,.39,.65,i===gates.length-1?(j%2?white:black):amber,8);
+ box(0,8.5,0,25+2*ROAD_WIDENING,.88,.58,iron);
+ const gateLamps=Math.round(11+ROAD_WIDENING);
+ for(let j=-gateLamps;j<=gateLamps;j++)box(j,8.46,0,.76,.39,.65,i===gates.length-1?(j%2?white:black):amber,8);
  place(null)
  }
  for(let p of ramps){
@@ -1066,7 +1103,7 @@ function makeEngine(surface){
  function dressing(){
  const r=rng(441);
  for(let i=0;i<track.length;i+=6){
- let p=offset(at(i),i%12?16:-16),n=at(i+6>=track.length?0:i+6),q=offset(n,n.i%12?16:-16);
+ let p=offset(at(i),roadside(i%12?16:-16)),n=at(i+6>=track.length?0:i+6),q=offset(n,roadside(n.i%12?16:-16));
  place(p);
  pipe([0,0,0],[0,10,0],.177,iron,7,7,.105);
  pipe([-1.6,9.52,0],[1.6,9.52,0],.129,steel);
@@ -1081,7 +1118,7 @@ function makeEngine(surface){
  }}
  }
  for(let i=0;i<(tier===3?1550:tier===2?720:250);i++){
- let p=offset(at(i), (r()<.5?1:-1)*(11+r()*62),r()*8),w=.06+r()**3*.79;
+ let p=offset(at(i),roadside((r()<.5?1:-1)*(11+r()*62)),r()*8),w=.06+r()**3*.79;
  place(p);pipe([0,-.06,0],[.09,w*.47,0],w,i%2?iron:'#67554b',7,5,w*.68)
  }
  place(null)
@@ -1174,7 +1211,7 @@ function makeEngine(surface){
  }
  if(tier>=2){
  for(let i=0;i<track.length;i+=6){
- let p=offset(at(i),i%12?13:-13);
+ let p=offset(at(i),roadside(i%12?13:-13));
  if(dist(p,cam)<86)sprite(p.x,7.72,p.z,2.1,1.52,save.map===1?'#8bddff':'#ffad46',2)
  }
  for(let i=0;i<36;i++){
@@ -1187,16 +1224,34 @@ function makeEngine(surface){
  for(let s of [-1,1]){
  for(let f of [-1,1]){
  const nose=f>0;
- const lampZ=o.id===WRECKER?(nose?2.235:2.329):o.id===TIME_SMASHER?(nose?2.866:2.526):o.id===BLACK_DEATH?(nose?2.76:2.617):z+.135;
- const lampY=o.id===WRECKER?(nose?1.021:.842):o.id===BLACK_DEATH&&nose?.42:o.id===TIME_SMASHER&&nose?.83:.75;
- let p=offset(o,s*(o.id===BLACK_DEATH?.58:.716),f*lampZ);
+ // Where this car's head (nose) or tail lamp glow sits: across, up, along.
+ let lampX=o.id===BLACK_DEATH?.58:.716;
+ let lampZ=o.id===WRECKER?(nose?2.235:2.329):o.id===TIME_SMASHER?(nose?2.866:2.526):o.id===BLACK_DEATH?(nose?2.76:2.617):z+.135;
+ let lampY=o.id===WRECKER?(nose?1.021:.842):o.id===BLACK_DEATH&&nose?.42:o.id===TIME_SMASHER&&nose?.83:.75;
+ if(o.id===SIREN){
+  // Shark Bait: twin nose lamps and small round tail lamps (riders.js).
+  const lamp=nose?SHARK_BAIT.headlamp:SHARK_BAIT.tailLamp;
+  lampX=lamp.x;lampY=lamp.y;lampZ=Math.abs(lamp.z)+.04
+ }else if(o.id===KILO&&nose){
+  // Dog Star: outer lamps of the tug lamp bar.
+  lampX=DOG_STAR_LAMPS.x;lampY=DOG_STAR_LAMPS.y;lampZ=z+.08
+ }
+ // Custom headlamps (builder.js): no glow with None, otherwise glow where the new lamps sit.
+ const lamps=nose&&o.build?buildLook(o.build).lamps:'stock';
+ if(lamps==='none')continue;
+ if(lamps!=='stock'&&lamps!=='twin'){
+  const fit=BUILD_BASES[o.id]?.fit||{};
+  lampX=lamps==='slit'?.5:.66;lampZ=(fit.L??z)+(lamps==='popup'?-.1:.1);
+  lampY=lamps==='popup'?(fit.top??1.09)+.12:(fit.lampY??.78)
+ }
+ let p=offset(o,s*lampX,f*lampZ);
  let braking=f<0&&o===me&&o.v>1&&(keys.KeyS||keys.ArrowDown||keys.KeyX);
  if(o.hp>0&&(o.dents?.[(s>0?1:0)+(f>0?2:0)]||0)<.42)sprite(p.x,y+lampY,p.z,f>0?.88:braking?1.22:.64,f>0?.71:braking?.89:.46,f>0?'#ffdc82':'#ff2906',1)
  }
  if(!show&&o.hp>0&&o.boosting){
  let flame=offset(o,s*.847,-2.69);sprite(flame.x,y+.389,flame.z,.47,.47,'#67caff',1)
  }
- if(!show&&!wreck&&o!==me&&Math.abs(o.v)>16&&tier>1&&(save.map===1||dist(o,nearest(o))>10))for(let j=0;j<4;j++){
+ if(!show&&!wreck&&o!==me&&Math.abs(o.v)>16&&tier>1&&(save.map===1||dist(o,nearest(o))>roadside(10)))for(let j=0;j<4;j++){
  let u=(j/4+t*1.6)%1,p=offset(o,s*(1+u*.63),-1.8-u*3.5);
  sprite(p.x,.11+u*.16,p.z,.37+u*.51,.13+u*.28,save.map===1?'#899fa3':'#b6946e',2)
  }
@@ -1256,7 +1311,7 @@ function makeEngine(surface){
  let r=rng(406+save.map);
  let glyphs={M:'101111111101101',N:'101111111111101',5:'111100111001111',2:'111001111100111',A:'010101111101101',S:'111100111001111',H:'101101111101101',F:'111100110100100',L:'100100100100111',O:'111101101101111',D:'110101101101110',R:'110101110101101',E:'111100110100111',X:'101101010101101',9:'111101111001111',7:'111001010010010'};
  for(let i=save.map===2?5:7;i<track.length;i+=23){
- let p=offset(at(i),i%2?19:-19);place(p);
+ let p=offset(at(i),roadside(i%2?19:-19));place(p);
  for(let s of [-1,1]){
  pipe([s*3,0,0],[s*3,8,0],.23,iron);
  pipe([s*3,1,0],[-s*3,6,0],.11,rust)
@@ -1267,7 +1322,7 @@ function makeEngine(surface){
  for(let s of [-1,1])box(0,7+s*1.866,-.24,12,.125,.1,steel,4)
  }
  for(let p of props){
- if(dist(nearest(p),p)>66)continue;
+ if(dist(nearest(p),p)>66+ROAD_WIDENING)continue;
  place(p);
  if(save.map===2){
  for(let i=0;i<8;i++){
@@ -1428,11 +1483,11 @@ function makeEngine(surface){
  const key=save.map+':'+tier;
  if(sceneKey!==key){reset();sceneKey=key}
  batches=[];
- let compact=innerWidth<=660||innerHeight<=600,car={x:0,z:32,a:-2.33+sin(time*.36)*.27,id:chosen,color:playerPaint(chosen),kit:save.kit,hp:99,slot:showroomSlot()};
+ let compact=innerWidth<=660||innerHeight<=600,build=showroomBuild(),car={x:0,z:32,a:-2.33+sin(time*.36)*.27,id:showroomRider(),build,color:build?buildPaint(build):riderPaint(showroomRider()),kit:false,hp:99,slot:showroomSlot()};
  origin=show?car:me;u('aliveCar',origin.hp>0?1:0);
  u('dust',show?0:storm?.density||0);
- const blade=frontSlot(car,true),kit=mode==='kit',split=kit&&compact&&innerWidth>innerHeight&&innerHeight<=600;
- const span=blade?8.65:chosen===TIME_SMASHER?5.92:5.58;
+ const blade=frontSlot(car,true),kit=sideFraming(),split=kit&&compact&&innerWidth>innerHeight&&innerHeight<=600;
+ const span=blade?8.65:showroomRider()===TIME_SMASHER?5.92:5.58;
  const center=compact&&!split?.5:kit?.718:.69;
  const scale=compact&&!split?.78:kit?.476:.52;
  let d=Math.max(7,Math.min(12,span*Math.min(1.34*H,W*1.19)/(W*scale)));
@@ -1442,7 +1497,7 @@ function makeEngine(surface){
   camera(0,blade?2.88:1.89,car.z-d,0,f,H*mid-(blade?1.76:.91)*f/d)
  }
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
- u('eye',cam.x,cam.y,cam.z,cam.a);u('lens',2*F/W,2*F/H,show?(center-.5)*2+(blade?(compact&&!split?.126:.109):0):0,1-2*horizon/H);
+ u('eye',cam.x,cam.y,cam.z,cam.a);u('tilt',cam.pitch||0);u('lens',2*F/W,2*F/H,show?(center-.5)*2+(blade?(compact&&!split?.126:.109):0):0,1-2*horizon/H);
  let light=unit([.42,.267,1]);
  u('player',origin.x,origin.z,cos(origin.a),-sin(origin.a));
  u('light',...light,show?12:tier===3?67:45);
@@ -1450,7 +1505,8 @@ function makeEngine(surface){
  let velocity=show?0:clamp((Math.abs(me.v)-24)/22,0,1);
  u('screen',W,H,1/(tier===3?2048:1024),velocity);
  let skyPanel=cache('sky',()=>face([-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0],white));
- submit(cache('ground',()=>face([-1100,0,-1100],[1100,0,-1100],[1100,0,1100],[-1100,0,1100],course[3],0)),{},false);
+ const groundReach=1100*MAP_SCALE+100; // Past the horizon scenery around the enlarged district.
+ submit(cache('ground',()=>face([-groundReach,0,-groundReach],[groundReach,0,-groundReach],[groundReach,0,groundReach],[-groundReach,0,groundReach],course[3],0)),{},false);
  submit(cache('distant',horizonMesh),{},false);
  submit(cache('road',roadMesh));
  for(let q of breakables)if((show||!q.broken)&&dist(q,cam)<109)submit(cache('loose'+q.kind,()=>smallProp(q.kind)),q);
@@ -1470,7 +1526,7 @@ function makeEngine(surface){
  if(!show&&o!==me&&(range>220||behind&&range>14))continue;
  let rich=show||o===me||(!behind&&range<[0,16,35,62][tier]);
  let far=!rich&&(behind||range>[0,34,56,92][tier]);
- submit(cache(['car',o.id,o.color,o.hp<=0,!!o.kit,rich,far].join('/'),()=>carMesh(o,rich,far)),o);
+ submit(cache(['car',o.id,o.color,o.hp<=0,!!o.kit,rich,far,buildKey(o.build)].join('/'),()=>carMesh(o,rich,far)),o);
  if(o.hp>0&&!far&&(rich||range<70)){
  let y=mountHeight(o)+.083;
  let slot=o.slot||0;
@@ -1498,15 +1554,16 @@ function makeEngine(surface){
  for(let t of items)if(t.cool<=0&&dist(t,cam)<180&&point(t.x,0,t.z)[2]>-6){
  submit(cache('item'+(t.service||t.type),()=>newLoot(t)),{...t,a:clock*1.18,y:.11*sin(clock*3)})}
  place(null);
- for(let b of bolts){place(b);pipe([0,0,-.66],[0,0,.47],.123,steel,4,8);pipe([0,0,.47],[0,0,.88],.127,armory[b.w][3],8,8,.01);pipe([0,0,-.67],[0,0,-1.43],.158,amber,8,8,.01)}
+ for(let b of bolts){place(b);rocketMesh(b,box,pipe,face,true)}
+ for(let m of mines)if(dist(m,cam)<110){place(m);mineMesh(m,box,pipe,face,dist(m,cam)<45)}
+ for(let q of roadDrops)if(dist(q,cam)<120){place(q);roadDropMesh(q,box,pipe,face,dist(q,cam)<60)}
  place(null);groundEffects();
  sceneEquipment((a,b,r,col,r2=r,lit=false)=>pipe(a,b,r,col,lit?8:4,6,r2),
   (a,b,c,d,col)=>face(a,b,c,d,col,4));
  for(let e of fx){
- if(e.end)pipe([e.x,e.y||1.14,e.z],[e.end.x,1,e.end.z],.034,e.col,8,4);
- else if(e.y>0)pipe([e.x,e.y,e.z],[e.x+e.vx*.054,e.y+e.vy*.054,e.z+e.vz*.054],.048,e.col,8,4,.014)
+ if(e.end)continue;   // Tracers are drawn by sceneEquipment (effects.js).
+ if(e.y>0)pipe([e.x,e.y,e.z],[e.x+e.vx*.054,e.y+e.vy*.054,e.z+e.vz*.054],.048,e.col,8,4,.014)
  }
- for(let m of mines)pipe([m.x,0,m.z],[m.x,.23,m.z],.61,lamp,8,8,.36);
  if(data.length){dyn=upload(dyn);submit(dyn)}
  }
  if(tier>=2){
@@ -1518,12 +1575,12 @@ function makeEngine(surface){
  if(tier>=2){
  let w=Math.max(1,Math.floor(W*.5)),h=Math.max(1,Math.floor(H*.5));
  gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- u('screen',w,h,1/size,0);u('eye',cam.x,-cam.y,cam.z,cam.a);
+ u('screen',w,h,1/size,0);u('eye',cam.x,-cam.y,cam.z,cam.a);u('tilt',-(cam.pitch||0));   // Mirrored for the reflection pass.
  u('pass',2);drawBatch({mesh:skyPanel,o:{}});
  u('pass',5);
  for(let batch of batches)if(batch.mirror!==false&&batch.mesh!==batches[0].mesh&&batch.mesh!==batches[2].mesh&&batch.mesh!==meshCache.get('verge')&&batch.mesh!==meshCache.get('stencils')&&(!batch.o.x||dist(batch.o,cam)<75))drawBatch(batch);
  reflection=captureScene(gl.TEXTURE3,reflection,w,h);
- u('screen',W,H,1/size,velocity);u('eye',cam.x,cam.y,cam.z,cam.a);
+ u('screen',W,H,1/size,velocity);u('eye',cam.x,cam.y,cam.z,cam.a);u('tilt',cam.pitch||0);
  }
  gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  u('pass',2);drawBatch({mesh:skyPanel,o:{}});

@@ -150,14 +150,14 @@ function drawBindings(message){
 }
 function densityPicker(key,title){
  const choices=Object.entries(densities).filter(([,n])=>n||key==='roamDensity');
- return '<label>'+title+' <select aria-label="'+title+' pedestrians" onchange="save.'+key+'=this.value;persist()">'+choices.map(([v,n])=>'<option value="'+v+'" '+(save[key]===v?'selected':'')+'>'+v+(n?' · '+n:'')+'</option>').join('')+'</select></label>'
+ return '<label>'+title+' <select aria-label="'+title+' pedestrians" onchange="save.'+key+'=this.value;save.crowdsChosen=true;persist()">'+choices.map(([v,n])=>'<option value="'+v+'" '+(save[key]===v?'selected':'')+'>'+v+(n?' · '+n:'')+'</option>').join('')+'</select></label>'
 }
 function openSettings(){
  settingsFrom=mode;mode='settings';editing=null;
  showPage(`<div class="modal settings">
  <div class="row settingsHead"><h2>Settings</h2><span id="saveState" role="status"></span><button class="hot" onclick="closeSettings()">Done</button></div>
  <div class="preferences" onpointerdown="cancelKey()"><label>Graphics ${detailPicker()}</label>
- <label>Camera <select aria-label="Camera" onchange="save.view=Number(this.value);persist()">${['Chase','Wide chase','Bonnet'].map((v,i)=>'<option value="'+i+'" '+(i===(save.view||0)?'selected':'')+'>'+v+'</option>').join('')}</select></label>
+ <label>Camera <select aria-label="Camera" onchange="save.view=Number(this.value);save.viewChosen=true;persist()">${VIEW_NAMES.map((v,i)=>'<option value="'+i+'" '+(i===(save.view||0)?'selected':'')+'>'+v+'</option>').join('')}</select></label>
  ${effectOptions()}${difficultyPicker()}</div>
  <div class="preferences crowds" onpointerdown="cancelKey()"><div class="label">Pedestrians <small>Next start</small></div>
  ${densityPicker('raceDensity','Race')}${densityPicker('roamDensity','Free roam')}</div>
@@ -185,7 +185,7 @@ function press(k){
  if(mode!=='race'){if(k==='Enter'&&mode==='menu'&&document.activeElement?.tagName!=='BUTTON')launch();return}
  if(wreck){if(driveKeys.has(k))keys[k]=true;return}
  if(k==='Space'&&clock>=0&&!me.tether&&!me.trapped)me.fireTap=true;
- keys[k]=true;if(k==='KeyV'){save.view=((save.view||0)+1)%3;persist();msg(['Chase','Wide chase','Bonnet'][save.view],.8)}
+ keys[k]=true;if(k==='KeyV'){save.view=((save.view||0)+1)%VIEW_NAMES.length;save.viewChosen=true;persist();msg(VIEW_NAMES[save.view],.8)}
  if(k==='Equal'||k==='NumpadAdd')changeZoom(1.2);if(k==='Minus'||k==='NumpadSubtract')changeZoom(1/1.2);if(k==='KeyM')mapSize();if(k==='KeyQ')nextWeapon();if(k==='KeyR'&&clock>=0)recover(me);
  if(gearKeys.includes(k)){let n=gearKeys.indexOf(k);if(!equip(me,n))msg(weapons[n]+' · Find pickup')}
 }
@@ -222,9 +222,90 @@ window.onkeydown=handleKeyboard;
 window.onkeyup=e=>releaseInput(e.code);
 if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();pause();stopMix()}});
 window.onblur=()=>{clearInput();cancelKey();pause();stopMix()};
-for(let [k,s] of [['KeyA','◀'],['KeyD','▶'],['KeyR','↺'],['KeyQ','↻'],['Space','FIRE'],['ShiftLeft','N₂O'],['KeyX','SKID'],['KeyS','▼'],['KeyW','▲'],['KeyV','CAM'],['KeyC','REAR']]){
- let b=document.createElement('button');b.textContent=s;b.title=actionNames[k];b.setAttribute?.('aria-label',actionNames[k]);b.className='touch'+k;b.onpointerdown=e=>{e.preventDefault();if(mode!=='race')return;b.setPointerCapture(e.pointerId);holdInput("touch"+e.pointerId,k);b.classList.add('down')};b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{releaseInput("touch"+e.pointerId);b.classList.remove('down')};$('touch').append(b)
+// ---------------------------------------------------------------------------
+// On-screen touch controls (phones, tablets and narrow windows only; game.css
+// hides them elsewhere). The buttons are split into three pads so each group
+// can be laid out on its own:
+//   touchTop   - camera and recover, tucked under the race info bar, top-left
+//   touchLeft  - round steer left / right buttons, look-behind and handbrake below
+//   touchRight - reverse and gas pedals, fire, weapon cycle and nitro
+// Every button keeps the class 'touch' + its action code (e.g. touchKeyW),
+// which game.css uses to place and style it.
+// ---------------------------------------------------------------------------
+function makeTouchPad(id){
+ const pad=document.createElement('div');
+ pad.id=id;pad.className='touchPad';
+ $('touch').append(pad);
+ return pad
 }
+const touchPads={top:makeTouchPad('touchTop'),left:makeTouchPad('touchLeft'),right:makeTouchPad('touchRight')};
+// [action code, label, pad]. Labels are the visible text. The pedal arrows
+// (▲ ▼) stay in the text for screen readers, but game.css draws the tall
+// pedal arrows over them.
+const touchButtons=[
+ ['KeyV','CAM','top'],['KeyR','↺','top'],
+ ['KeyA','◀','left'],['KeyD','▶','left'],['KeyC','REAR','left'],['KeyX','BRAKE','left'],
+ ['ShiftLeft','N₂O','right'],['KeyS','▼','right'],['KeyW','▲','right'],['Space','FIRE','right'],['KeyQ','↻','right']
+];
+// Weapon-cycle button icon: the plain gun from the machine gun's own kit icon
+// (equipment.js), filled with the button's text colour so CSS sets its colour.
+// The viewBox is cropped to the gun's outline (x 2-23, y 8-18 of the 24x24
+// kit icon) so the gun fills the button instead of floating in empty space.
+const MACHINE_GUN_SLOT=0,ICON_PATH_FIELD=4,GUN_OUTLINE_VIEWBOX='1 7 23 12';
+const basicGunIcon='<svg viewBox="'+GUN_OUTLINE_VIEWBOX+'" aria-hidden="true"><path fill="currentColor" d="'+armory[MACHINE_GUN_SLOT][ICON_PATH_FIELD]+'"/></svg>';
+for(const [action,label,padName] of touchButtons){
+ const button=document.createElement('button');
+ button.textContent=label;
+ if(action==='KeyQ')button.innerHTML=basicGunIcon;
+ button.title=actionNames[action];
+ button.setAttribute?.('aria-label',actionNames[action]);
+ button.className='touch'+action;
+ if(action==='KeyR'){
+  // Recover needs a short, deliberate hold on touch screens so a stray tap
+  // near the steering can't send the car back to the track. The button fills
+  // while held (game.css) and fires once the hold completes. Keyboard R is instant.
+  const RECOVER_HOLD_MS=450;
+  const cancel=e=>{clearTimeout(button.hold);button.classList.remove('charging','down');releaseInput('touch'+e.pointerId)};
+  button.onpointerdown=e=>{
+   e.preventDefault();
+   if(mode!=='race')return;
+   button.setPointerCapture(e.pointerId);
+   button.classList.add('charging');
+   clearTimeout(button.hold);
+   button.hold=setTimeout(()=>{button.classList.remove('charging');button.classList.add('down');holdInput('touch'+e.pointerId,action)},RECOVER_HOLD_MS)
+  };
+  button.onlostpointercapture=button.onpointercancel=button.onpointerup=cancel;
+  touchPads[padName].append(button);
+  continue
+ }
+ // Press: hold the action for as long as this finger stays on the button.
+ // Each finger is tracked by its own pointer id, so several buttons can be
+ // held at once (steer + gas + fire).
+ button.onpointerdown=e=>{
+  e.preventDefault();
+  if(mode!=='race')return;
+  button.setPointerCapture(e.pointerId);
+  holdInput('touch'+e.pointerId,action);
+  button.classList.add('down')
+ };
+ // Release: finger lifted, dragged away or cancelled by the browser.
+ button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>{
+  releaseInput('touch'+e.pointerId);
+  button.classList.remove('down')
+ };
+ touchPads[padName].append(button)
+}
+// Keep the top pad just below the race info bar. That bar's height changes
+// with the screen (it wraps onto two lines on narrow phones), so it is
+// measured rather than guessed. game.css holds a fixed fallback position for
+// browsers without ResizeObserver.
+const TOP_PAD_GAP_PX=6;
+function placeTopPad(){
+ const bar=$('top').getBoundingClientRect?.();
+ if(bar&&bar.height>0)touchPads.top.style.top=Math.round(bar.bottom+TOP_PAD_GAP_PX)+'px'
+}
+if(typeof ResizeObserver==='function')new ResizeObserver(placeTopPad).observe($('top'));
+window.addEventListener?.('resize',placeTopPad);
 let slow=0,lastMenu=-1;
 function loop(now){
  let elapsed=(now-prev)/1000||0;prev=now;time=now*.001;

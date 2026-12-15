@@ -83,10 +83,11 @@ footer .row{max-width:840px;gap:5px}footer .map{padding:7px;min-width:0;min-heig
 .rosterNav button{font-size:11px;padding:6px 8px}
 .rosterNav button:disabled{opacity:.38;pointer-events:none}
 .rosterHead{flex-wrap:wrap}
-.roster.hired .pick{max-width:calc((100% - 20px)/5)}
-.roster.specials{align-items:stretch}
-.roster.specials .pick{font-size:clamp(10px,.84vw,13px);text-transform:none;padding:4px 2px 7px;line-height:1.15}
-.roster.specials svg{max-width:145px;margin:0 auto 3px}
+/* Every roster page shows three side-view cards with the vehicle name.
+   A part-filled Unlocked page keeps cards at one third of the row. */
+.roster.sideviews{align-items:stretch;justify-content:flex-start} /* Part-filled pages keep cards side by side from the left. */
+.roster.sideviews .pick{max-width:calc((100% - 10px)/3);font-size:clamp(10px,.84vw,13px);text-transform:none;padding:4px 2px 7px;line-height:1.15}
+.roster.sideviews svg{max-width:145px;margin:0 auto 3px}
 @media(max-width:1080px){.rosterHead .label{font-size:10px;letter-spacing:.7px}.rosterHead{gap:4px}}
 @media(max-width:920px){.rosterNav{gap:4px;font-size:11px}.rosterNav button{letter-spacing:0;padding:6px 5px}.rosterHead:has(.rosterNav) .label:before{display:none}}
 
@@ -178,3 +179,139 @@ header .row>button,header select{padding:9px;font-size:12px}
  #top span{padding:4px;font-size:9px}
  #touch{--side:min(10vw,71px)}
 }
+
+/* ==========================================================================
+   Touch controls, phone layout (matches Screenshot_changes-to-ui.png)
+   --------------------------------------------------------------------------
+   controls.js puts the buttons into three pads inside #touch:
+     #touchTop   CAM and recover (↺), just under the race info bar, top-left
+     #touchLeft  round steer buttons, REAR and BRAKE (handbrake) below them
+     #touchRight N₂O over FIRE; reverse pedal, tall gas pedal, FIRE and the
+                 weapon-cycle gun button
+   Sizes are CSS variables on #hud so the dash and radar can sit just above
+   the pads. This block comes last, so it replaces the older #touch grid.
+   ========================================================================== */
+@media(pointer:coarse),(max-width:750px){
+ #hud{
+  --pad-gap:6px;                                  /* space between buttons */
+  --wheel:clamp(64px,min(13vw,21vh),100px);       /* steer circle diameter */
+  --strip:clamp(26px,6vh,36px);                   /* short buttons: REAR, BRAKE, CAM, ↺, N₂O */
+  --pedal-col:clamp(52px,min(10vw,21vh),96px);    /* width of reverse, gas and FIRE columns */
+  --pedal:clamp(80px,25vh,128px);                 /* gas pedal height; reverse is half of it */
+  --pedal-rows:calc(var(--pedal) - 2 * var(--pad-gap)); /* gas height less the 2 gaps it spans */
+  --left-pad-height:calc(var(--wheel) + var(--pad-gap) + var(--strip));
+  --right-pad-height:calc(var(--strip) + var(--pad-gap) + var(--pedal));
+  --pads-bottom:max(8px,env(safe-area-inset-bottom));
+ }
+ /* The two bottom pads sit in the corners, bottom-aligned. */
+ #touch{display:flex;justify-content:space-between;align-items:flex-end;gap:0;
+  grid-template-areas:none;bottom:var(--pads-bottom)}
+ .touchPad{display:grid;gap:var(--pad-gap)}
+
+ /* Dash above the left pad, small radar above the right pad. */
+ #dash{bottom:calc(var(--pads-bottom) + var(--left-pad-height) + 10px)}
+ #radar:not(.wide){bottom:calc(var(--pads-bottom) + var(--right-pad-height) + 10px)}
+
+ /* ---- Top pad: CAM and recover, under the race info bar --------------- */
+ /* controls.js measures the bar and sets the exact top; this is the fallback. */
+ #touchTop{position:fixed;display:flex;top:calc(max(6px,env(safe-area-inset-top)) + 46px);
+  left:max(9px,env(safe-area-inset-left))}
+ #touchTop button{width:var(--wheel);height:var(--strip);font-size:min(calc(var(--strip) * .6),calc(var(--wheel) * .26))}
+
+ /* ---- Left pad: steering circles over REAR / BRAKE --------------------- */
+ #touchLeft{grid-template-columns:repeat(2,var(--wheel));grid-template-rows:var(--wheel) var(--strip);
+  grid-template-areas:"left right" "rear drift"}
+ #touch :is(.touchKeyA,.touchKeyD){border-radius:50%;border:2px solid #e9e4dacc;background:#080a0b70;
+  color:#ede6d3;font-size:calc(var(--wheel) * .3)}
+ #touch :is(.touchKeyC,.touchKeyX){font-size:min(calc(var(--strip) * .62),calc(var(--wheel) * .24))}
+
+ /* ---- Right pad: pedals, FIRE, weapon cycle, N₂O ----------------------- */
+ /* Rows: N₂O strip, then the gas pedal height split 1/2 + 1/6 + 1/3, so the
+    reverse pedal (bottom two rows) is half the gas pedal and FIRE takes the
+    top two thirds with the gun button under it. */
+ #touchRight{grid-template-columns:repeat(3,var(--pedal-col));
+  grid-template-rows:var(--strip) calc(var(--pedal-rows) / 2) calc(var(--pedal-rows) / 6) calc(var(--pedal-rows) / 3);
+  grid-template-areas:". . nitro" ". gas fire" "brake gas fire" "brake gas cycle"}
+ #touch .touchShiftLeft{font-size:min(calc(var(--strip) * .62),calc(var(--pedal-col) * .3))}
+ #touch .touchSpace{font-size:min(calc(var(--pedal) * .26),calc(var(--pedal-col) * .34))}
+
+ /* Each label size is the smaller of a height-based and a width-based size,
+    so text fits the narrower buttons in portrait. */
+ /* Pedals: the ▲ / ▼ text is hidden and a simple foot-pedal pad is drawn
+    instead: a tapered rubber pad with grip ridges and a small direction arrow.
+    Gas is pale green on dark green; reverse is dark red with a cream rim. */
+ #touch :is(.touchKeyW,.touchKeyS){position:relative;font-size:0;color:transparent}
+ #touch :is(.touchKeyW,.touchKeyS)::before{content:'';position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);background:center / contain no-repeat}
+ #touch .touchKeyW{border:3px solid #2d4a29}
+ #touch .touchKeyW::before{width:68%;height:80%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 80'%3E%3Cpath fill='%23c5ffbd' d='M7 3H33Q37 3 36.6 7L33.4 72Q33 77 28.5 77H11.5Q7 77 6.6 72L3.4 7Q3 3 7 3Z'/%3E%3Cpath fill='%232d4a29' d='M20 9L28 21H12Z'/%3E%3Cpath fill='%232d4a29' d='M9 28H31V32H9ZM9.3 37H30.7V41H9.3ZM9.6 46H30.4V50H9.6ZM9.9 55H30.1V59H9.9ZM10.2 64H29.8V68H10.2Z'/%3E%3C/svg%3E")}
+ #touch .touchKeyS{border:2px solid #6b655a}
+ #touch .touchKeyS::before{width:72%;height:74%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath fill='%23880015' stroke='%23ece4cf' stroke-width='2.4' d='M7 3H33Q37 3 36.6 7L34.4 42Q34 47 29.5 47H10.5Q6 47 5.6 42L3.4 7Q3 3 7 3Z'/%3E%3Cpath fill='%23ece4cf' d='M9 9H31V12H9ZM9.3 16H30.7V19H9.3ZM9.6 23H30.4V26H9.6Z'/%3E%3Cpath fill='%23ece4cf' d='M20 42L27 31H13Z'/%3E%3C/svg%3E")}
+ /* Weapon cycle: plain orange gun icon (SVG added by controls.js). */
+ #touch .touchKeyQ{color:#d03504}
+ #touch .touchKeyQ svg{height:62%;max-width:80%;display:block;margin:auto}
+}
+
+/* ==========================================================================
+   View All and Salvage garage: weapon-picker layout with the 3D car in view.
+   The side panel (.workbench) scrolls; the previewed car's details sit in
+   #kitInfo beside it, with the same stat bars as the main menu.
+   ========================================================================== */
+.rosterNav .viewAll{font-size:11px;padding:6px 8px;border-color:var(--hot);color:#ffb27a}
+.workbench.fleet{width:min(42vw,560px)}
+.workbench.garage{width:min(48vw,640px)}
+.workbench .label{margin:14px 0 6px}
+.workbench .row b{margin-left:auto;font-size:13px}
+/* Section grids of side-view cards, three across like the roster. */
+.roster.sideviews.fleetGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.roster.sideviews.fleetGrid .pick{max-width:none} /* Fill each grid cell (outranks the roster's one-third cap). */
+.fleetGrid .pick small{display:block;margin-top:3px;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#ffb27a}
+.fleetGrid .pick.current:not(.on){box-shadow:inset 0 -3px #6b5a48}
+.workbench .empty{font-size:12px;color:#bba892;margin:4px 0}
+/* Garage: smaller custom-driver portrait, contract cards with the car's side view. */
+.garagePortrait{max-width:120px;margin-top:8px}
+.contracts button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px}
+.contracts button svg{width:min(9vw,104px);height:auto;flex:none}
+.contracts button span{min-width:0}
+.contracts button.on{border-color:var(--hot);background:#301e16;box-shadow:inset 3px 0 var(--hot)}
+.contracts button.locked b{color:#ffb27a}
+/* Rider details beside the car. */
+#kitInfo.riderInfo .spec{max-width:420px;margin:10px 0 14px auto;text-align:left}
+#kitInfo.riderInfo .hot{margin-top:4px}
+#kitInfo.riderInfo .hot:disabled{opacity:.55}
+#kitInfo.riderInfo .short{display:block;margin-top:7px;font-size:11px;color:#ffb27a}
+@media(max-width:660px),(max-height:600px){
+ .workbench.fleet,.workbench.garage{width:100%}
+ .contracts button svg{width:78px}
+ #kitInfo.riderInfo .spec{margin:6px 0 8px auto;max-width:260px}
+ #kitInfo.riderInfo h3{font-size:20px}
+ #kitInfo.riderInfo .hot{font-size:15px;padding:10px 18px}
+}
+@media(orientation:landscape) and (max-height:600px){.workbench.fleet,.workbench.garage{width:46%}}
+
+/* Touch Recover button: a bar fills across it during the 0.45 s hold. */
+#touch .touchKeyR{position:relative;overflow:hidden}
+#touch .touchKeyR::after{content:'';position:absolute;left:0;bottom:0;height:100%;width:0;background:#cc552466;pointer-events:none}
+#touch .touchKeyR.charging::after{width:100%;transition:width .45s linear}
+
+/* ==========================================================================
+   Custom builds (builder.js): build tabs, colour swatches and part buttons in
+   the Garage side panel, with the build turning in the showroom beside it.
+   ========================================================================== */
+.workbench.builder .buildTabs{grid-template-columns:repeat(3,1fr);gap:5px;margin:10px 0}
+.workbench.builder .buildTabs button{padding:7px 8px;font-size:12px}
+.workbench.builder .buildTabs button.on,.workbench.builder .parts button.on,.workbench.builder .swatches button.on{border-color:var(--hot);background:#301e16;box-shadow:inset 3px 0 var(--hot)}
+.workbench.builder .buildTabs small{display:block;margin-top:3px;font-size:10px;letter-spacing:0;text-transform:none;color:#ccc3ae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.workbench.builder .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px}
+.workbench.builder .swatches button{display:flex;align-items:center;gap:6px;padding:5px 6px;font-size:10px;letter-spacing:.3px;text-align:left}
+.workbench.builder .swatches i{flex:none;width:16px;height:16px;border:1px solid #0008;box-shadow:inset 0 0 0 1px #fff3}
+.workbench.builder .parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:4px}
+.workbench.builder .parts button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px;font-size:11px;letter-spacing:.3px;text-align:left}
+.workbench.builder .parts b{font-size:10px;color:#ffb27a;letter-spacing:.5px}
+.workbench.builder .parts button.on b{color:#9ff0a0}
+.workbench.builder input{width:100%;max-width:none}
+@media(max-width:660px),(max-height:600px){
+ .workbench.builder .parts{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+ .workbench.builder .parts button{min-height:40px;font-size:10px}
+}
+.workbench.builder .buildTabs svg{display:block;width:100%;max-width:96px;height:auto;margin-bottom:3px}

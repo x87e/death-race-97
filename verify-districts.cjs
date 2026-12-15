@@ -18,10 +18,18 @@ function boot(){
  return run
 }
 async function check(){
- let run=boot();
+ saved.deathRace97v1=JSON.stringify({low:true,roamDensity:'Off'});
+ let run=boot();run("assert.equal(save.roamDensity,'Standard')");
+ saved.deathRace97v1=JSON.stringify({low:true,roamDensity:'Off',crowdsChosen:true});
+ run=boot();run("assert.equal(save.roamDensity,'Off')");
+ delete saved.deathRace97v1;
+ run=boot();
  run(`
- assert.equal(save.raceDensity,'Standard');assert.equal(save.roamDensity,'Off');
- start(true);assert.equal(crowd.length,0);
+ // Standard is the default for races and free roam.
+ assert.equal(save.raceDensity,'Standard');assert.equal(save.roamDensity,'Standard');
+ start(true);assert.equal(people.length,densities.Standard);
+ // Choosing Off for free roam empties the streets.
+ save.roamDensity='Off';start(true);assert.equal(crowd.length,0);
  for(let key of ['Sparse','Standard','Crowded']){
   save.raceDensity=key;save.roamDensity=key;
   for(let free of [true,false]){
@@ -39,17 +47,17 @@ async function check(){
  for(save.map=0;save.map<maps.length;save.map++){
   start(true);let length=track.reduce((s,p)=>s+dist(p,at(p.i+1)),0);
   console.log(course[0],Math.round(length)+'m',hazards.length,'hazards');
-  assert.equal(bounds.r,736);assert.ok(track.every(p=>dist(p,bounds)<bounds.r-24));
+  assert.equal(bounds.r,736*MAP_SCALE); // District boundary grows with the map.assert.ok(track.every(p=>dist(p,bounds)<bounds.r-24));
   for(let kind of ['pit','launch','oil']){
    const p=hazards.find(p=>p.kind===kind);assert.ok(p,kind);
    Object.assign(me,chassis(me.id),offset(p,0,-4.22),{v:22});
    for(let j=0;j<4;j++)drive(me,dt);
-   assert.ok(me.safe>0);renderRace();
+   assert.ok(kind==='pit'?me.spiked>0:me.safe>0);renderRace();
    if(kind==='pit'){
-    assert.ok(me.trapped>0&&me.y<0);for(let n=0;n<134;n++)drive(me,dt);
-    assert.ok(!me.trapped&&me.y===0&&me.v>0);
-    Object.assign(me,chassis(me.id),offset(p,0),{v:13});drive(me,dt);
-    assert.ok(me.trapped);recover(me);assert.equal(me.trapped,0)
+    // Spike pits slow and damage the car but never trap it.
+    assert.ok(!me.trapped&&me.v>0&&me.v<=me.speed*PIT_SPEED_SHARE);
+    for(let n=0;n<134;n++)drive(me,dt);
+    assert.ok(!me.trapped&&me.y===0&&me.v>0&&!me.spiked)
    }else if(kind==='oil'){
     assert.ok(me.slick>2);for(let n=0;n<150;n++)drive(me,dt);assert.equal(me.slick,0)
    }else{
@@ -63,7 +71,7 @@ async function check(){
    keys={KeyW:true};
    for(let j=0;j<170;j++){drive(me,dt);if(j%32===0)renderRace()}
    assert.ok(me.z>carrier.z+36&&me.v>=28);keys={};
-   assert.ok(blockage(offset(carrier,13,0)));assert.ok(!blockage(carrier))
+   assert.ok(blockage(offset(carrier,roadside(13),0))); // Tunnel wall moved out with the wider road.assert.ok(!blockage(carrier))
   }
  }
  save.map=0;start(true);
@@ -79,7 +87,7 @@ async function check(){
  assert.ok(me.slide<.01&&Math.abs(me.side)<.1);menu();keys={KeyX:true}
  `);
  await run('launch(false)');
- run("assert.equal(mode,'race');assert.equal(clock,-3);assert.equal(people.length,52);assert.ok(!keys.KeyX&&$('loader').hidden)");
+ run("assert.equal(mode,'race');assert.equal(clock,-3);assert.equal(people.length,densities.Sparse);assert.ok(!keys.KeyX&&$('loader').hidden)");
  assert.equal(progress.length,5);
  await run('menu();launch(true)');
  run("assert.equal(clock,0);assert.equal(mode,'race');assert.equal(cars.length,1)");

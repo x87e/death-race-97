@@ -28,17 +28,18 @@ async function launch(free=false){
 }
 function start(free=false,prepared=false){
  raceLevel=save.difficulty;
- lives=3;wreck=null;roadDrops=[];pulses=[];panels=[];bursts=[];chunks=[];spray=[];runId++;recentHits=[];lastAttack=-50;bolts=[];marks=[];markVersion++;shards=[];tracks=[];roaming=free;stage=0;wideMap=false;$('radar').classList?.remove('wide');
- if(!prepared){soundInit();build();mode='race'}ui.hidden=$('shade').hidden=true;hud.hidden=false;clearInput();clock=-3;stats={scrap:0,down:0,kills:0,street:0,count:[0,0,0,0]};weapon=heat=combat=until=shake=0;rank=1;toast='';lapGoal=track.length*save.laps;
+ lives=3;wreck=null;roadDrops=[];pulses=[];panels=[];bursts=[];chunks=[];spray=[];runId++;recentHits=[];lastAttack=-50;lastTaunt=-99;lastLeader=null;bolts=[];marks=[];markVersion++;shards=[];tracks=[];roaming=free;stage=0;wideMap=false;$('radar').classList?.remove('wide');
+ if(!prepared){soundInit();build();mode='race'}ui.hidden=$('shade').hidden=true;hud.hidden=false;clearInput();clock=-3;stats={scrap:0,down:0,kills:0,street:0,count:[0,0,0,0]};weapon=heat=combat=until=shake=0;freeForAll=false;rank=1;toast='';lapGoal=track.length*save.laps;
  // A special takes the player's usual starting slot in the regular field.
  const reserve=isSpecial(chosen)?starters[specials.indexOf(chosen)]:chosen;
  heat=0;acc=0;let r=rng(save.map+99),pool=drivers.map((_,i)=>i).filter(i=>!isSpecial(i)&&i!==reserve&&(i<6||i>=8||save.total>=drivers[i][7]||save.owned.includes(i)));
  cars=[chosen,...pool].map((id,i)=>{
  let grid=roaming?0:i===0?4:i===4?0:i,p=at(-Math.floor(grid/2)),d=drivers[id],hp=i?d[6]*4:playerHull(d,raceLevel),nitro=2.5+(i?0:save.mods[3]);
- return {...offset(p,i%2?3:-3),...chassis(id),...loadout(!i),id,color:i?d[3]:playerPaint(id),kit:!i&&save.kit,hp,max:hp,loss:0,v:0,speed:d[4]+(i?0:save.mods[0]*2.5),turn:d[5],nitro,cap:nitro,shield:0,fury:0,turbo:0,jam:0,progress:-Math.floor(grid/2),cool:0,hit:0,ai:0,target:null,lane:(i%2?1:-1)*(2+r()*4),stuck:0}
+ const build=i?null:activeBuild();   // The player's Custom parts (builder.js), if any.
+ return {...offset(p,(i%2?3:-3)*ROAD_SPREAD),...chassis(id),...loadout(!i),id,build,color:i?d[3]:build?buildPaint(build):playerPaint(id),kit:false,hp,max:hp,loss:0,v:0,speed:d[4]+(i?0:save.mods[0]*2.5),turn:d[5],nitro,cap:nitro,shield:0,fury:0,turbo:0,jam:0,progress:-Math.floor(grid/2),cool:0,hit:0,ai:0,target:null,lane:(i%2?1:-1)*(2+r()*4)*ROAD_SPREAD,stuck:0}
  });me=cars[0];weapon=me.slot;rank=1+cars.filter(c=>c.progress>me.progress).length;follow=me.a;people=[];items=[];fx=[];mines=[];
  populate();
- for(let i=3;i<track.length-2;i+=4)items.push({...offset(at(i),(r()-.5)*14),type:i%12===3?1+Math.floor(r()*4):0,cool:0});
+ for(let i=3;i<track.length-2;i+=4)items.push({...offset(at(i),(r()-.5)*14*ROAD_SPREAD),type:i%12===3?1+Math.floor(r()*4):0,cool:0});
  for(let [i,z] of zones.entries()){
  for(let j=0;j<8;j++){let a=j*TAU/8;items.push({x:z.x+16*sin(a),z:z.z+16*cos(a),type:j%3===0?1+i:0,cool:0})}
  }
@@ -108,7 +109,7 @@ function respawn(){
  let p=me.progress,place;
  for(let step=0;step<12&&!place;step++){
  let node=at(p-step);
- for(let x of [0,-3.45,3.45,-6.65,6.65]){
+ for(let x of [0,-3.45,3.45,-6.65,6.65].map(x=>x*ROAD_SPREAD)){
  let q=offset(node,x);
  if(cars.some(o=>o!==me&&dist(o,q)<5.35)||[0,-2,2].some(f=>blockage(offset(q,0,f),.45)))continue;
  place=q;break
@@ -148,14 +149,17 @@ function wreckView(){
 function advanceFx(dt){
  for(let e of fx){e.life-=dt;if(!e.end){e.x+=e.vx*dt;e.z+=e.vz*dt;e.y+=e.vy*dt;e.vy-=dt*13}}fx=fx.filter(e=>e.life>0)
 }
-function hurt(o,amount,by,intentional=true){
+// rivalShare: how much of a rival-on-rival hit lands (a third by default; rams pass their own).
+// grudge: whether the victim remembers it (brains.js); a rammer taking recoil doesn't.
+function hurt(o,amount,by,intentional=true,rivalShare=.33,grudge=true){
  if(o.hp<=0||o.shield>0||roaming&&o===me)return;
  if(intentional&&by===me&&o!==me){o.lastPlayer=clock;heat+=clamp(amount*.07,.61,1.55)}
- if(o!==me&&by!==me){amount*=by?.33:.48;
+ if(o!==me&&by!==me){amount*=by?rivalShare:.48;
  if(o.hp<=amount&&cars.filter(c=>c!==me&&c.hp>0).length<=2&&dist(me,o)>50&&clock-o.lastPlayer>12){o.hp=Math.max(1,o.hp);o.target=me;return}}
  o.hp=Math.max(0,o.hp-amount);losePanels(o);sparks(o,3,'#ff983b');
+ if(grudge)noteAttack(o,by,amount);
  if(o===me){shake=.16;if(by&&amount<8)soundAt(o,'metal',.18,1.57,50,.13)}
- if(!o.hp){detonate(o);o.dents=o.dents.map(x=>Math.min(1,x+.57));o.v=o.side=0;sparks(o,32,'#ff6825');if(by===me){stats.kills++;msg(drivers[o.id][0]+' wrecked')}}
+ if(!o.hp){if(by&&by!==o)by.kills=(by.kills||0)+1;detonate(o);o.dents=o.dents.map(x=>Math.min(1,x+.57));o.v=o.side=0;sparks(o,32,'#ff6825');if(by===me){stats.kills++;msg(drivers[o.id][0]+' wrecked')}}
 }
 
 // Adult pedestrians and a separate animal population.

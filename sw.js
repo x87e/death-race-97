@@ -1,5 +1,5 @@
 // Scope the cache to this installation, even on a shared project host.
-const prefix='dr97:'+self.registration.scope+':',version=prefix+'f1609d224f3d9941';
+const prefix='dr97:'+self.registration.scope+':',version=prefix+'cc9ae1fdcc361c67';
 const pages=['index.html','dox.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(version).then(cache=>cache.addAll(pages.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})))))

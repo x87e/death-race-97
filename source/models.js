@@ -15,19 +15,58 @@ function siteMesh(p,box,pipe,face,full){
    if(!acid&&i%16<9)face(point(i,2,.105),point(i+1,2,.105),point(i+1,6,.105),point(i,6,.105),c,8)
   }
   if(acid){
-   let r=rng(672);
+   let rand=rng(672);   // r stays the pool radius.
+   // Darker deep water towards the middle, in two stepped layers.
+   for(const [k,col] of [[.7,'#2d4c06'],[.42,'#1f3805']])for(let i=0;i<24;i++){
+    const w=j=>r1*(1+.07*sin(j*TAU/5+k*9)+.06*cos(j*TAU/11)),r1=r*k;
+    face([0,.088+k*.01,0],point(i*2,w(i*2),.088+k*.01),point(i*2+2,w(i*2+2),.088+k*.01),null,col,6)
+   }
+   // Corroded crust: lumpy yellow-brown deposits ringing the shore.
+   for(let j=0;j<(full?40:20);j++){
+    const a=j*TAU/(full?40:20)+rand()*.1,d=r*(1+.055*sin(a*6/TAU*TAU)+.05*cos(a*16/TAU*TAU))*(.97+.08*rand());
+    const x=d*cos(a),z=d*sin(a),w=.25+.35*rand();
+    pipe([x,.08,z],[x,.13+.08*rand(),z],w,j%3?'#5f6a1a':'#8a7a2a',3,full?7:5,w*.6)
+   }
+   // Floating sludge and bubbles, some lit where the surface is hottest.
    for(let j=0;j<46;j++){
-    const [x,,z]=point(j,r()*6.4,.13),d=.065+.35*r();
+    const [x,,z]=point(j,rand()*6.4,.13),d=.065+.35*rand();
     pipe([x,.11,z],[x,.135,z],d,j%3?'#8cca0b':c,j%3?3:8,7,.85*d)
+   }
+   if(full)for(let j=0;j<6;j++){
+    const [x,,z]=point(j*8+3,2+rand()*3.5,.1),w=.4+.5*rand();
+    pipe([x,.095,z],[x,.12,z],w,'#3c4a12',3,9,w*.8);pipe([x,.12,z],[x,.13,z],w*.5,'#55621a',3,9,w*.3)
+   }
+   // Etched cracks running out of the pool into the road.
+   for(let j=0;j<10;j++){
+    const a=j*TAU/10+rand()*.3;let d=r*.98,y=.072;
+    for(let k=0;k<3;k++){const e=d+.8+rand()*.6,b=a+(rand()-.5)*.3;
+     face([d*cos(a)-.05*sin(a),y,d*sin(a)+.05*cos(a)],[e*cos(b),y,e*sin(b)],[d*cos(a)+.05*sin(a),y,d*sin(a)-.05*cos(a)],null,'#1a1f0a',6);d=e}
+   }
+   // The source: a cluster of leaking drums at the pool's outer edge, one tipped over
+   // with acid pouring out of it.
+   const dx=r*.92,dz=-r*.35;
+   for(const [ox,oz,tipped] of [[0,0,true],[.7,.55,false],[1.1,-.35,false]]){
+    const x=dx+ox,z=dz+oz;
+    if(tipped){
+     pipe([x+.5,.36,z],[x-.45,.36,z+.1],.34,'#c9a21c',4,full?14:8);
+     for(const t of [-.25,.2])pipe([x+t+.02,.36,z],[x+t-.02,.36,z+.01],.36,'#151515',4,full?14:8);
+     pipe([x-.46,.36,z+.1],[x-.5,.36,z+.11],.3,'#0a0a0a',6,full?12:8);
+     if(full)pipe([x-.5,.25,z+.1],[x-1.4,.1,z+.25],.07,c,8,6,.14)
+    }else{
+     pipe([x,.08,z],[x,.95,z],.34,'#c9a21c',4,full?14:8);
+     for(const y of [.3,.65])pipe([x,y,z],[x,y+.04,z],.36,'#151515',4,full?14:8);
+     pipe([x,.95,z],[x,.98,z],.3,'#8a7012',4,full?12:8);
+     if(full){pipe([x+.12,.98,z],[x+.12,1.01,z],.05,'#151515',4,6);box(x,.5,z+.33,.3,.22,.03,'#151515',4);box(x,.5,z+.345,.18,.12,.01,c,8)}
+    }
    }
   }else pipe([0,.11,0],[0,.135,0],1.22,c,8,20);
   for(let s of [-1,1]){
-   const x=s*11-(acid?(p.side||0):0);
+   const x=roadside(s*11)-(acid?(p.side||0):0);
    box(x,1,0,.2,2,.2,ink);box(x,1.67,0,.29,.6,.29,c,8);
    for(let i=0;i<3;i++)box(x,.3+i*.35,0,.23,.13,.23,gold,3)
   }
  }else if(p.kind==='bridge'){
-  const X=p.side*16;
+  const X=roadside(p.side*16);
   for(let s of [-1,1]){
    const A=(j,l)=>[X*(1-j)+l,.074,s*(12+j*14)];
    face(A(0,-4),A(0,4),A(1,4),A(1,-4),'#856044',7);
@@ -36,26 +75,27 @@ function siteMesh(p,box,pipe,face,full){
     face(A(k,-2),A(k+.083,0),A(k,2),A(k+.025,0),p.color,8)
    }
    for(let z of [-8,8]){
-    box(10.4*s,1,z,.35,2,.39,ink);
-    box(10.4*s,1.8,z,.43,.53,.47,p.broken?hot:gold,8)
+    box(roadside(10.4*s),1,z,.35,2,.39,ink);
+    box(roadside(10.4*s),1.8,z,.43,.53,.47,p.broken?hot:gold,8)
    }
    for(let j=-3;j<=3;j++){
     let z=j*1.98;
-    box(s*10.36,.42,z,.54,.78,1.97,j%2?ink:gold,3)
+    box(roadside(s*10.36),.42,z,.54,.78,1.97,j%2?ink:gold,3)
    }
    if(p.broken){
     const L=(x,z,y)=>[x,y,s*z];
-    face(L(-10,9.7,.086),L(10,9.7,.086),L(10,6.79,.85),L(-10,6.79,.85),rail,4);
-    for(let j=-5;j<5;j++)face(L(j*2,8.35,.47),L(j*2+1,8.35,.47),L(j*2+1.5,6.78,.89),L(j*2+.5,6.78,.89),gold,8);
-    for(let j=-9;j<10;j+=2)rod(L(j,6.9,.71),L(j+.45,5.4,.18),.065,rust)
+    const half=roadside(10); // Broken deck edge spans the full width of the road.
+    face(L(-half,9.7,.086),L(half,9.7,.086),L(half,6.79,.85),L(-half,6.79,.85),rail,4);
+    for(let j=-Math.round(half/2);j<Math.round(half/2);j++)face(L(j*2,8.35,.47),L(j*2+1,8.35,.47),L(j*2+1.5,6.78,.89),L(j*2+.5,6.78,.89),gold,8);
+    for(let j=-Math.round(half)+1;j<Math.round(half);j+=2)rod(L(j,6.9,.71),L(j+.45,5.4,.18),.065,rust)
    }
   }
   plate(X,0,4,12,.072,'#886644',7);
   for(let z=-10;z<=10;z+=4)for(let s of [-1,1])plate(X+3.6*s,z,.13,1.46,.09,p.color,8);
-  if(p.broken)plate(0,0,10.35,6.84,.092,'#060305');
+  if(p.broken)plate(0,0,roadside(10.35),6.84,.092,'#060305');
   else for(let j=-5;j<=5;j++){
-   plate(0,j*1.45,10.25,.69,.086,j%2?'#454644':'#54514a',4);
-   for(let u of [-7,-3,3,7])plate(u,j*1.45,.14,.69,.102,rust,3)
+   plate(0,j*1.45,roadside(10.25),.69,.086,j%2?'#454644':'#54514a',4);
+   for(let u of [-7,-3,3,7])plate(u*ROAD_SPREAD,j*1.45,.14,.69,.102,rust,3)
   }
  }else if(p.kind==='truck'){
   box(0,1.08,0,3.28,1.12,9.92,ink,6);

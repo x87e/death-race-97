@@ -13,9 +13,12 @@ function flatSite(o,isCarrier){
 }
 function flatRoadFeatures(){
  for(let o of hazards)if(visible(o,6)){
-  let {p}=model(o);
-  warningPlate(o.kind,(points,c,y)=>poly(points.map(([x,z])=>p(x,y,z)),c,0,true),
-    (x,z)=>poly([p(x-.2,.1,z),p(x,.56,z),p(x+.2,.1,z)],'#d7c6ad',0,true))
+  const {p,box,ox,oz}=model(o),{block,tube,face}=canvasParts(p,box,ox,oz);
+  // Faces at road height become ground decals; anything raised is sorted with the scene.
+  hazardMesh(o.kind,block,tube,(a,b,c,d,col,m)=>{
+   if(a[1]<.14&&b[1]<.14&&c[1]<.14&&(!d||d[1]<.14))poly((d?[a,b,c,d]:[a,b,c]).map(v=>p(...v)),col,0,true);
+   else face(a,b,c,d,col,m)
+  },false)
  }
  if(carrier&&visible(carrier,44))flatSite(carrier,true)
 }
@@ -26,21 +29,22 @@ function scenery(){
  for(let p of view){
  let q=at(p.i+1);
  if(detail){let r=rng(p.i*213);for(let i=0;i<13;i++){
- let x=(r()-.5)*74,z=r()*6;if(Math.abs(x)<11)continue;
+ let x=(r()-.5)*(74+2*ROAD_WIDENING),z=r()*6;if(Math.abs(x)<roadside(11))continue;
  let a=offset(p,x,z),b=offset(a,r()*2,r()*.5),c=offset(a,r()*2,r()*2);
  poly([a,b,c].map(v=>point(v.x,0,v.z)),i%2?'#18161337':'#ead2aa15',0,true)
  }}
- strip(p,q,-10.7,10.7,tint(course[4],p.i%2?1:1.045));
+ strip(p,q,-roadside(10.7),roadside(10.7),tint(course[4],p.i%2?1:1.045));
  for(let s of [-1,1]){
- strip(p,q,9.8*s,10.55*s,p.i%2?'#b54824':'#cbbd9e');
- if(detail)strip(p,q,3.6*s,4.2*s,'#17141337')
+ strip(p,q,roadside(9.8*s),roadside(10.55*s),p.i%2?'#b54824':'#cbbd9e');
+ if(p.i%2===0)strip(p,q,s*LANE_WIDTH/2-.12,s*LANE_WIDTH/2+.12,'#c2a573'); // Dashed lane divider.
+ if(detail)for(let lane=-1;lane<=1;lane++)strip(p,q,lane*LANE_WIDTH+s*1.3-.3,lane*LANE_WIDTH+s*1.3+.3,'#17141337')
  }
- if(p.i%2===0)strip(p,q,-.12,.12,'#c2a573');
  if(detail){let r=rng(677+p.i);for(let i=0;i<7;i++){
- let a=offset(p,(r()-.5)*19,r()*6),b=offset(a,r()*.5,1+r()*2),c=offset(a,r()*.22,.3);
+ let a=offset(p,(r()-.5)*19*ROAD_SPREAD,r()*6),b=offset(a,r()*.5,1+r()*2),c=offset(a,r()*.22,.3);
  poly([a,b,c].map(v=>point(v.x,.007,v.z)),i%3?'#1412125b':'#c9b39335',0,true)
  }}
- if(!p.i){for(let j=0;j<20;j++)strip(p,offset(p,0,1.25),j-10,j-9,j%2?'#ddd4bb':'#171614')}
+ const startHalf=Math.round(roadside(10)); // Chequered start line across the whole road.
+ if(!p.i){for(let j=0;j<2*startHalf;j++)strip(p,offset(p,0,1.25),j-startHalf,j-startHalf+1,j%2?'#ddd4bb':'#171614')}
  }
  for(let o of tracks)if(clock-o.time<11&&visible(o,3)){
   let {p}=model(o);
@@ -62,11 +66,12 @@ function scenery(){
  }
  flush();
  for(let p of view)if(p.i===0){
- for(let s of [-1,1]){let {box:B}=model(offset(p,s*11.4));
+ for(let s of [-1,1]){let {box:B}=model(offset(p,roadside(s*11.4)));
  B(0,p.i?.78:3,0,.35,p.i?1.56:6,.34,'#26221e');B(0,1.38,0,.42,.34,.42,'#ff7d29');
  let bend=angle(at(p.i+3).a-p.a);
  if(Math.abs(bend)>.24&&s*bend<0){B(0,2.1,0,3,1.65,.16,'#26201e');for(let j=-3;j<=3;j++)B(-s*(.7-Math.abs(j)*.44),2.1+j*.21,-.11,.86,.24,.06,'#ffac47',-.36)}
- if(!p.i){B(-s*5.7,6,0,11.6,1.35,.5,'#24221e');for(let j=1;j<11;j+=2)B(-s*j,6,0,1,.92,.56,'#f29b47',-.25)}
+ const reach=roadside(11.4); // Start gantry spans from this post to the centre line.
+ if(!p.i){B(-s*reach/2,6,0,reach+.2,1.35,.5,'#24221e');for(let j=1;j<reach;j+=2)B(-s*j,6,0,1,.92,.56,'#f29b47',-.25)}
  }}
  for(let o of obstacles)if(!o.broken&&o.kind!=='tower'&&o.kind!=='hull'&&o.kind!=='rampBack'&&visible(o,6)){
  let h=Math.min(9,o.h);
@@ -109,16 +114,19 @@ function scenery(){
  let {box:B}=model({...t,a:clock*2}),y=.94+sin(clock*3)*.14;shadow(t,.73,.73);
  B(0,y,0,1.08,1.08,1.08,colors[t.type]);B(0,y,0,1.13,.35,1.13,'#272621',-.08);B(0,y+.6,0,.43,.15,.43,colors[t.type])
  }
- for(let m of mines)if(visible(m,1))model(m).box(0,.16,0,1,.32,1,'#e34127');
+ // Mines, napalm lines and tyre strips: the shared models (effects.js), simplified.
+ const local=(o,draw)=>{const {p,box,ox,oz}=model(o),{block,tube,face}=canvasParts(p,box,ox,oz);draw(block,tube,face)};
+ for(let m of mines)if(visible(m,1))local(m,(b,t,f)=>mineMesh(m,b,t,f,false));
+ for(let q of roadDrops)if(visible(q,5))local(q,(b,t,f)=>roadDropMesh(q,b,t,f,false));
  for(let o of cars)if(visible(o,4)&&!(o===me&&(wreck?.last||!wreck&&save.view===2&&!keys.KeyC&&!me.flight))){
- vehicle(o);let y=isSpecial(o.id)?mountHeight(o)+.27:o.id===4?2.04:({truck:2.18,van:2.38,sport:1.58,coupe:1.82})[drivers[o.id][2]];
+ vehicle(o);let y=isSpecial(o.id)?mountHeight(o)+.27:o.id===SIREN?SHARK_BAIT.labelHeight:o.id===4?2.04:({truck:2.18,van:2.38,sport:1.58,coupe:1.82})[drivers[o.id][2]];
  if(o.hp&&(o===me||o.plough||o.scoop))canvasHardware(o);
  else  if(o.hp)for(let s of [-1,1]){let w=o.slot;model(o).box(s*.31,y,-.25,w===0?.17:.46,w===0?.21:.47,1.19,armory[w][3],-.24)}
  }
  canvasEquipment();
  for(let q of save.clean?panels:[...panels,...chunks])if(visible(q,2))model({...q,y:0}).box(0,q.y,0,.53,.18,.62,q.color);
- for(let b of bolts)if(visible(b,1))model(b).box(0,b.y,0,.32,.32,1.38,armory[b.w][3]);
- for(let e of fx)if(visible(e,2)){if(e.end){let a=e.end;poly([point(e.x,1.3,e.z),point(e.x,1.39,e.z),point(a.x,1,a.z)],e.col)}else if(e.y>0)model({...e,a:0}).box(0,e.y,0,.14,.14,.14,e.col)}
+ for(let b of bolts)if(visible(b,1))local(b,(bl,t,f)=>rocketMesh(b,bl,t,f,false));
+ for(let e of fx)if(visible(e,2)){if(e.end)continue;if(e.y>0)model({...e,a:0}).box(0,e.y,0,.14,.14,.14,e.col)}
  flush()
 }
 function flatFire(){
@@ -138,6 +146,55 @@ function flatFire(){
  }
  ctx.restore()
 }
+// ---------------------------------------------------------------------------
+// Rival tracker: a compass arc over the gate arrow showing the nearest rivals
+// in range, so the closest target can be found without reading the radar.
+//   Position  a rival dead ahead sits at the top of the arc; one behind you
+//             slides down to the arc's ends (the full circle of bearings is
+//             folded into the arc).
+//   Arrow     points at the rival from your heading, so rivals behind point back.
+//   Size      grows from TRACKER_MIN to TRACKER_MAX as the rival gets closer.
+//   Colour    the rival's own paint with a dark outline; the nearest glows red.
+// Range is TRACKER_RANGE_SHARE of the district's width; Settings can switch it off.
+// ---------------------------------------------------------------------------
+const TRACKER_RANGE_SHARE=.2,TRACKER_COUNT=5,TRACKER_ARC_HALF=PI/2;
+const TRACKER_MIN=.42,TRACKER_MAX=1.08;   // Marker scale, relative to the gate arrow.
+function rivalTracker(cx,cy){
+ const range=TRACKER_RANGE_SHARE*2*bounds.r;
+ const rivals=cars.filter(o=>o!==me&&o.hp>0).map(o=>({o,d:dist(o,me)})).filter(r=>r.d<=range)
+  .sort((a,b)=>a.d-b.d).slice(0,TRACKER_COUNT);
+ if(!rivals.length)return;
+ const unit=H/768,radius=H*.062;
+ // Faint guide arc so the markers read as one compass.
+ ctx.save();ctx.strokeStyle='#fff3dc26';ctx.lineWidth=Math.max(1,1.5*unit);
+ ctx.beginPath();ctx.arc(cx,cy,radius,-PI/2-TRACKER_ARC_HALF,-PI/2+TRACKER_ARC_HALF);ctx.stroke();
+ // Place each marker on the arc: bearing -PI..PI (0 = straight ahead) folded onto the arc.
+ for(const [rank,r] of rivals.entries()){
+  r.rank=rank;r.bearing=angle(Math.atan2(r.o.x-me.x,r.o.z-me.z)-me.a);r.along=r.bearing/PI*TRACKER_ARC_HALF
+ }
+ // Rivals bunched at the same bearing would stack on one spot: fan them out
+ // to at least TRACKER_SPACING apart, keeping their left-to-right order. Push
+ // apart in both directions and average, so the group stays centred.
+ // Spacing = a full-size marker's length (28 px, so rotated arrows clear each other) as an angle on the arc.
+ const TRACKER_SPACING=Math.min(TRACKER_ARC_HALF*2/TRACKER_COUNT,28*TRACKER_MAX*unit/radius),byArc=[...rivals].sort((a,b)=>a.along-b.along);
+ const right=byArc.map(r=>r.along),left=byArc.map(r=>r.along);
+ for(let i=1;i<right.length;i++)right[i]=Math.max(right[i],right[i-1]+TRACKER_SPACING);
+ for(let i=left.length-2;i>=0;i--)left[i]=Math.min(left[i],left[i+1]-TRACKER_SPACING);
+ byArc.forEach((r,i)=>r.along=clamp((right[i]+left[i])/2,-TRACKER_ARC_HALF,TRACKER_ARC_HALF));
+ // Farthest first, so the nearest marker draws on top.
+ for(const {o,d,rank,bearing,along} of [...rivals].reverse()){
+  const x=cx+radius*sin(along),y=cy-radius*cos(along);
+  const size=mix(TRACKER_MIN,TRACKER_MAX,1-d/range)*unit;
+  ctx.save();ctx.translate(x,y);ctx.rotate(bearing);ctx.scale(size,size);
+  ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(11,10);ctx.lineTo(0,5);ctx.lineTo(-11,10);ctx.closePath();
+  if(rank===0){ctx.shadowColor='#ff2a12';ctx.shadowBlur=14}
+  ctx.lineJoin='round';ctx.lineWidth=4.5;ctx.strokeStyle='#0b0b0aee';ctx.stroke();
+  ctx.shadowBlur=0;ctx.fillStyle=o.color;ctx.fill();
+  if(rank===0){ctx.lineWidth=1.6;ctx.strokeStyle='#ff5a36';ctx.stroke()}
+  ctx.restore()
+ }
+ ctx.restore()
+}
 function renderRace(){
  detail=!save.low&&quality>.76;
  let d=(tier?7.75:9.65)+(me.boostView||0)*1.19+Math.max(0,me.v)*.035,f=Math.min(Math.max(W*.79,H*.65),H*.94),a=follow+(keys.KeyC?PI:0);
@@ -150,6 +207,8 @@ function renderRace(){
  let hood=offset(me,0,1.08);
  camera(hood.x,(me.id===WRECKER?1.84:1.59)+(me.y||0)+me.heave+me.pitch*.7+(drivers[me.id][2]==='truck'?.23:0),hood.z,me.a,f*.91,H*.46+H*me.pitch*.5)
  }
+ if(save.view===CINEMATIC_VIEW&&!keys.KeyC)cinematicCamera(f);
+ if(save.view===TOP_DOWN_VIEW)topDownCamera(f);
  if(wreck)wreckView();
  if(!gpu(false)){backdrop(false);scenery();flatFire()}
  drawWeather();
@@ -182,13 +241,14 @@ function renderRace(){
  let left=W/2+tx*F/tz,top=horizon+ty*F/tz;
  ctx.font='bold '+Math.max(12,H*.021)+'px monospace';ctx.textAlign='center';ctx.fillStyle='#091613de';ctx.fillRect(left-55,top-16,110,23);ctx.fillStyle='#5effdf';ctx.fillText((stage%9===8?'LINE':'G'+(stage%9+1))+' · '+Math.round(dist(p,me))+'m',left,top)
  }
- ctx.save();ctx.translate(W/2,H*.15);ctx.rotate(diff);draw([0,-15,12,12,0,6,-12,12],'#ff6724');ctx.restore()}
+ ctx.save();ctx.translate(W/2,H*.15);ctx.rotate(diff);draw([0,-15,12,12,0,6,-12,12],'#ff6724');ctx.restore();
+ if(save.tracker!==false)rivalTracker(W/2,H*.15)}
  if(shake){ctx.strokeStyle='#ff3d1a80';ctx.lineWidth=14;ctx.strokeRect(0,0,W,H)}
  if(frame++%3===0)updateHud();else if(!wideMap)routeMap($('radar').getContext('2d'))
 }
 function updateHud(){
  routeMap($('radar').getContext('2d'));
- let info=roaming?['FREE ROAM',course[0],people.length?'HUMANS '+people.filter(p=>p.alive).length:Math.round(dist(me,bounds))+'m FROM CENTRE',hint('KeyM')+' · MAP','⚙ '+(stats.scrap+stats.street),'ESC · PAUSE']:['P'+rank+'/'+cars.length,'LAP '+clamp(1+Math.floor(me.progress/track.length),1,save.laps)+'/'+save.laps,'RIVALS '+cars.slice(1).filter(o=>o.hp>0).length,'HUMANS '+people.filter(p=>p.alive).length,'⚙ '+(stats.scrap+stats.street),combat?'COMBAT':'RACE'];
+ let info=roaming?['FREE ROAM',course[0],people.length?'HUMANS '+people.filter(p=>p.alive).length:Math.round(dist(me,bounds))+'m FROM CENTRE',hint('KeyM')+' · MAP','⚙ '+(stats.scrap+stats.street),'ESC · PAUSE']:['P'+rank+'/'+cars.length,'LAP '+clamp(1+Math.floor(me.progress/track.length),1,save.laps)+'/'+save.laps,'RIVALS '+cars.slice(1).filter(o=>o.hp>0).length,'HUMANS '+humansLeftToClear(),'⚙ '+(stats.scrap+stats.street),combat?'COMBAT':'RACE'];
  let top=$('top');if(!top.children.length)top.innerHTML=info.map(()=>'<span></span>').join('')+'<button onclick="pause()">Ⅱ</button>';
  info.forEach((s,i)=>top.children[i].textContent=s);
 

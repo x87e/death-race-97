@@ -8,9 +8,9 @@ const armory=[
  ['Flamethrower',100,.075,'#ff5128','M12 1Q18 6 16 12L21 7Q25 21 13 23Q18 16 11 13Q13 19 8 22Q-2 16 6 7L8 13Q13 8 12 1Z'],
  ['Arc coil',70,.17,'#5ccaff','M11 1H20L14 9H21L6 23L10 14H3Z'],
  ['Cryo burst',6,1.24,'#86ffe7','M10 2H14V9L20 5L22 9L16 12L22 15L20 19L14 15V22H10V15L4 19L2 15L8 12L2 9L4 5L10 9Z'],
- ['Water cannon',100,.065,'#47cfff','M12 1Q6 8 6 14A6 6 0 1 0 18 14Q18 8 12 1ZM2 8L5 13L2 16L0 13ZM21 8L24 13L21 16L19 13Z','Hold on target to wash out grip and spin rivals.'],
+ ['Water cannon',100,.065,'#47cfff','M12 1Q6 8 6 14A6 6 0 1 0 18 14Q18 8 12 1ZM2 8L5 13L2 16L0 13ZM21 8L24 13L21 16L19 13Z','Hold on target to wash out grip and spin rivals. Knocks pedestrians and dogs flat.'],
  ['EMP pulse',3,3.5,'#64f6eb','M1 8H5L8 14L11 2H14L17 15L19 10H23V14H21L18 22H15L12 10L10 21H7L3 12H1Z','Cuts HUD, boost and steering within 35 m for 2.4 s.'],
- ['Harpoon tether',4,1.8,'#f1cf94','M1 20L14 7L9 5L23 1L19 15L17 10L4 23Z','Hook the car ahead, wrench it sideways and bring it to a stop.'],
+ ['Harpoon tether',4,1.8,'#f1cf94','M1 20L14 7L9 5L23 1L19 15L17 10L4 23Z','Hook the car ahead, wrench it sideways and bring it to a stop. With no car in reach it spears a pedestrian or dog.'],
  ['Junk magnet',3,2,'#ffa4d7','M2 2H9V13A3 3 0 0 0 15 13V2H22V13A10 10 0 0 1 2 13ZM3 6V8H8V6ZM16 6V8H21V6Z','Tag a rival for 10 s. Each piece of junk adds drag.'],
  ['Napalm trails',4,2.5,'#ff7832','M1 21L3 10L6 14L9 3L12 16L17 5L18 14L22 9L23 21Z','Drop an 8 s fire line that slows pursuing cars.'],
  ['Tyre strips',5,1.4,'#ebddac','M1 20L4 5L8 18L12 2L16 18L20 5L23 20Z','Drop a spike strip. A flat lasts until repair or replacement.'],
@@ -89,13 +89,13 @@ function supply(){
  // Service caches use the existing heart, boost and ammunition pickup rules.
  for(let i=13;i<track.length-3;i+=27){
   for(let k=0;k<3;k++){
-   let p=offset(at(i+k),i%2?7:-7);
+   let p=offset(at(i+k),(i%2?7:-7)*ROAD_SPREAD);
    items.push({...p,type:[2,1,5][k],service:['Fuel','Repair','Ammo'][k],cool:0,lock:0})
   }
  }
  let order=[4,6,5,0,7,8,2,3,1,9,10,11,12,13,14,15,16,17,18,0,5,14,4,11,6,16,0,10,8,7,1,13,3,15,9,17,12,18];
  for(let j=0;j<order.length;j++){
- let k=Math.floor(5+j*(track.length-7)/order.length),p=offset(at(k),j%2?3.1:-3.1);
+ let k=Math.floor(5+j*(track.length-7)/order.length),p=offset(at(k),(j%2?3.1:-3.1)*ROAD_SPREAD);
  items.push({...p,type:order[j]+5,cool:0,lock:0})
  }
  for(let [j,z] of zones.entries())for(let k=-1;k<=1;k++)items.push({...offset(z,k*5,0),type:5+j*3+k+1,cool:0,lock:0})
@@ -148,10 +148,12 @@ function shoot(o,w=o.slot){
  if(freeze){c.frozen=3;hurt(c,23*factor,o)}else c.jam=3.2;
  fireLine(o,c,tint);sparks(c,11,tint)
  }
- for(let p of crowd)if(p.alive&&dist(p,o)<32)p.jam=3;
+ // The jammer only scrambles people; the cryo burst also freezes those within 24 m solid.
+ for(let p of crowd)if(p.alive&&dist(p,o)<32){if(freeze&&dist(p,o)<24)down(p,o,false,'hit');else p.jam=3}
  sparks(o,27,tint)
  }else if(w===4||w===5){
- let lock=w===5?arcadeTarget(o,92,1.18,true):null;
+ // Homing locks on a rival car first, or a pedestrian or dog when no car is in the cone.
+ let lock=w===5?arcadeTarget(o,92,1.18,true)||arcadeTarget(o,92,1.18):null;
  bolts.push({...offset(o,0,2.7),owner:o,y:1.35+o.y,lock,w,life:2.7,rate:Math.max(0,o.v)+57});
  }else if(w===6){
  for(let t of [...cars,...crowd])if(t!==o&&dist(o,t)<15&&Math.abs(angle(Math.atan2(t.x-o.x,t.z-o.z)-o.a))<.49){
@@ -174,7 +176,11 @@ function shoot(o,w=o.slot){
  else if(target){
  if(target.alive)down(target,o,false,w===7?'shock':'hit');
  else hurt(target,w===7?12*factor:(user?(5+save.mods[4]*1.5)*(o.fury>0?2:1):2.5),o);
- if(w===7)for(let c of cars)if(c!==o&&c!==target&&c.hp>0&&dist(c,target)<12){hurt(c,7*factor,o);fireLine(target,c,tint)}
+ if(w===7){
+ // The arc jumps from the target to every car, pedestrian and dog within 12 m.
+ for(let c of cars)if(c!==o&&c!==target&&c.hp>0&&dist(c,target)<12){hurt(c,7*factor,o);fireLine(target,c,tint)}
+ for(let p of crowd)if(p!==target&&p.alive&&dist(p,target)<12){fireLine(target,p,tint);down(p,o,false,'shock')}
+ }
  }
  }
  if(o.ammo[w]<=0){cycle(o,true);if(user)msg(o.ammo[o.slot]?weapons[o.slot]+' equipped':'Out of ammo',.86)}
@@ -182,7 +188,7 @@ function shoot(o,w=o.slot){
 function flyBolts(dt){
  for(let b of bolts){
  b.life-=dt;
- if(b.lock?.hp>0)b.a+=clamp(angle(Math.atan2(b.lock.x-b.x,b.lock.z-b.z)-b.a),-dt*4,dt*4);
+ if(b.lock?.hp>0||b.lock?.alive)b.a+=clamp(angle(Math.atan2(b.lock.x-b.x,b.lock.z-b.z)-b.a),-dt*4,dt*4);
  b.x+=sin(b.a)*b.rate*dt;b.z+=cos(b.a)*b.rate*dt;b.y=mix(b.y,1.04,.09);
  let wall=blockage(b,b.y);
  if(wall||b.life<=0||cars.some(o=>o!==b.owner&&dist(o,b)<2.35&&Math.abs(o.y+1-b.y)<1.5)||crowd.some(p=>p.alive&&dist(p,b)<1.27)){

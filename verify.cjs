@@ -5,7 +5,7 @@ function check(t){if(!t)throw Error("failed "+ui.innerHTML.slice(0,180))}
 selectDetail(0);
 function handlers(){for(let m of ui.innerHTML.matchAll(/on(?:click|change)="([^"]+)"/g))new Function(m[1])}
 guide();handlers();garage();handlers();menu();handlers();chooseKit();handlers();menu();
-check(save.owned.length===5&&save.owned.includes(14)&&save.owned.includes(15));
+check(save.owned.length===6&&save.owned.includes(14)&&save.owned.includes(15)&&save.owned.includes(KILO)); // Six Future Riders, Kilo included.
 for(save.map=0;save.map<maps.length;save.map++){
 start(true);check(roaming&&cars.length===1&&gates.length===9);
 mapSize();mapSize();
@@ -35,8 +35,8 @@ start();clock=1;people.forEach(p=>down(p,me));tick(.01);check(ui.innerHTML.inclu
 start();clock=1;keys.KeyW=true;for(let i=0;i<180;i++)tick(1/60);check(me.progress>0);
 heat=3;tick(.01);check(combat>0);renderRace();
 }
-save.map=0;for(let i=0;i<9;i++)buy(i);contract(3);wing();tailor();paintCar(2);menu();start();clock=1;
-check(me.id===3&&save.mods.every(x=>x>=1)&&save.kit&&save.mask&&save.paint===2&&save.cash>=0);
+save.map=0;for(let i=0;i<9;i++)buy(i);contract(3);customise();fitPart('wing','gt');tailor();paintCar(2);menu();start();clock=1;
+check(me.id===3&&save.mods.every(x=>x>=1)&&me.build?.wing==='gt'&&save.mask&&save.resprays[3]===2&&me.color===paints[2]&&save.cash>=0);
 check(cars.length===16);
 for(let id=0;id<drivers.length;id++){chosen=id;driver=drivers[id];showroom()}
 for(let i=0;i<4;i++){me.cool=0;shoot(me,i);tick(.01);renderRace()}
@@ -141,7 +141,7 @@ for(let w=0;w<9;w++){
  save.starter=w;chosen=14+w%2;start();
  check(me.id===chosen&&me.slot===w&&me.ammo[0]===120&&me.ammo[w]===armory[w][1]&&cars.slice(1).every(c=>c.slot===0));
 }
-check(people.length===104&&dogs.length===8);
+check(people.length===densities.Standard&&dogs.length===8); // Standard crowd size from Settings.
 clock=7;
 for(let k=0;k<3;k++)down(people.find(o=>o.kind===k),me,true);
 check(stats.street===38&&stats.down===3&&spray.length>=3);

@@ -1,3 +1,7 @@
+// Free-for-all: attacking rivals builds heat; once enough builds up, every
+// driver fights for the rest of the race, each to its own personality (brains.js).
+// combat stays positive while it is on.
+let freeForAll=false;
 // Only the player's explicit recover command can relocate a vehicle.
 function recover(o){
  if(o!==me)return;
@@ -41,24 +45,24 @@ function manoeuvre(o,diff){
 }
 function aiDrive(o,dt){
  if(o.backout>0){o.backout-=dt;return [o.escapeSteer*.56,o.escapeDir,false]}
- o.ai-=dt;
- if(o.target&&(!combat||!o.target.hp)){o.target=null;o.ai=0}if(o.ai<=0){o.ai=(o.id===1?.65:1.1)+Math.random()*2.5;o.target=null;
- if(combat>0&&cars.filter(c=>c!==me&&c.hp>0).length<=2){o.target=me}
- else if(combat>0){let best=Infinity;for(let c of cars){if(c===o||c.hp<=0)continue;let score=(dist(o,c)+15)*(c===me?.50:1)*(.6+Math.random())*(o.id===5?.45+c.hp/c.max:1);if(score<best){best=score;o.target=c}}}}
- if(o.target)o.rejoin=null;
- else if(!o.rejoin&&dist(o,at(o.progress))>28)o.rejoin=returnLine(o);
- let goal=o.target||o.rejoin||offset(at(o.progress+3),o.lane);
+ // Combat first (brains.js); with nothing to fight about the rival races the line.
+ const plan=steerBrain(o,dt);
+ if(plan)o.rejoin=null;
+ else if(!o.rejoin&&dist(o,at(o.progress))>28+ROAD_WIDENING)o.rejoin=returnLine(o);
+ let goal=o.rejoin||offset(at(o.progress+3),o.lane);
  let diff=angle(Math.atan2(goal.x-o.x,goal.z-o.z)-o.a),turn=clamp(diff*2.6,-1,1),desired=o.speed*(.87-.48*Math.min(1,Math.abs(diff)));
  if(o.target){
+  // Fire when the weapon can bear: rear drops when the target is behind, the rest when lined up.
+  const aim=angle(Math.atan2(o.target.x-o.x,o.target.z-o.z)-o.a);
   const rear=o.slot===13||o.slot===14;
-  const ready=rear?Math.abs(diff)>2.1:[10,15,16,17,18].includes(o.slot)||Math.abs(diff)<.23;
-  if(ready&&dist(o,goal)<(o.slot===9?19:o.slot===10?35:48)&&
+  const ready=rear?Math.abs(aim)>2.1:[10,15,16,17,18].includes(o.slot)||Math.abs(aim)<.23;
+  if(ready&&dist(o,o.target)<(o.slot===9?19:o.slot===10?35:48)&&
    (o.slot===9||Math.random()<dt*(o.id===4?4:2.6)))shoot(o,o.slot)
  }
  if(!o.air&&!o.frozen&&!o.jam&&Math.abs(o.v)<2)o.stuck+=dt;
  else o.stuck=Math.max(0,o.stuck-dt*2);
- if(o.stuck>1.25)return manoeuvre(o,diff);
- return [turn,o.v<desired?1:-.52,false]
+ if(o.stuck>1.25)return manoeuvre(o,plan?plan[0]:diff);
+ return plan||[turn,o.v<desired?1:-.52,false]
 }
 function drive(o,dt){
  for(let k of ['cool','hit','turbo','shield','fury','jam'])o[k]=Math.max(0,o[k]-dt);
@@ -85,6 +89,12 @@ function drive(o,dt){
  const weight=o.junk.length?1-.072*o.junk.filter(j=>j.age>=.34).length:1;
  const drag=weight*(o.flat?.68:1)*(o.melt?.54:1)*(o.wet?.61:1);
  let top=o.speed*(boost?1.48:1)*drag;
+ if(o.spiked>0){
+  // In a spike pit: half top speed, and anything faster bleeds off quickly but never to a stop.
+  top*=PIT_SPEED_SHARE;
+  const limit=o.speed*PIT_SPEED_SHARE;
+  if(Math.abs(o.v)>limit)o.v=Math.sign(o.v)*Math.max(limit,Math.abs(o.v)*Math.exp(-dt*6))
+ }
  motion(o,dt,gas*drag,boost,drift,turn,top);
  rampSide(o);hitScenery(o);
  let p=nearest(o),d=dist(p,o);
@@ -94,19 +104,19 @@ function drive(o,dt){
  if(o.rejoin&&dist(o,o.rejoin)<10){
   o.progress+=o.rejoin.i-at(o.progress).i;
   o.rejoin=null
- }else if(Math.abs(delta)<=3&&d<15){
+ }else if(Math.abs(delta)<=3&&d<roadside(15)){
   o.progress+=delta;o.rejoin=null
  }
  }else if(!roaming){
  let gate=nextGate(),last=stage===0?0:(gates[(stage-1)%9].i||0),lap=Math.floor(stage/9),end=gate.i||track.length;
- if(!stage&&o.progress<0&&p.i>=track.length-2&&d<16)o.progress=p.i-track.length;
- if(p.i>=last&&p.i<end&&d<16)o.progress=lap*track.length+p.i;
+ if(!stage&&o.progress<0&&p.i>=track.length-2&&d<roadside(16))o.progress=p.i-track.length;
+ if(p.i>=last&&p.i<end&&d<roadside(16))o.progress=lap*track.length+p.i;
  let forward=(o.x-gate.x)*sin(gate.a)+(o.z-gate.z)*cos(gate.a);
- if(dist(o,gate)<13.6&&forward>=0&&forward<5&&o.v*cos(o.a-gate.a)>0){
+ if(dist(o,gate)<roadside(13.6)&&forward>=0&&forward<5&&o.v*cos(o.a-gate.a)>0){
  o.progress=lap*track.length+end;stage++;
  beep(670,.15,970);msg(stage===(save.laps-1)*9?'Final lap':'Gate '+((stage-1)%9+1)+' / 9',.65)
  }
- if(d>17&&Math.abs(o.v)>26)o.v*=Math.exp(-dt*.42)
+ if(d>roadside(17)&&Math.abs(o.v)>26)o.v*=Math.exp(-dt*.42)
  }
  if(user&&dist(o,bounds)>bounds.r-16&&until<clock)msg('District edge',.6);
  
@@ -116,9 +126,11 @@ function tick(dt){
  if(wreck){wreckTick(dt);return}
  clock+=dt;if(clock<0){if(ready!==Math.ceil(-clock)){ready=Math.ceil(-clock);beep(410,.15,400)}return}
  if(ready){ready=0;beep(800,.4,900);msg('GO',.75)}
- shake=Math.max(0,shake-dt);heat=Math.max(0,heat-dt*.33);combat=Math.max(0,combat-dt);
- if(!roaming&&heat>=2.5){if(!combat){msg('Free-for-all',1);for(let o of cars)o.ai=0}combat=22;heat=0;lastAttack=clock}
+ shake=Math.max(0,shake-dt);heat=Math.max(0,heat-dt*.33);combat=freeForAll?1:Math.max(0,combat-dt);
+ // Starting a free-for-all: every rival picks a new target straight away, silently.
+ if(!roaming&&heat>=2.5){if(!freeForAll){freeForAll=true;combat=1;for(let o of cars)o.ai=0}heat=0;lastAttack=clock}
  updateEncounters(dt);
+ if(!roaming)watchLeader();
  for(let o of cars)if(o.hp>0)drive(o,dt);
  debris(dt);flyBolts(dt);roadEffects(dt);
  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)resolveCars(cars[i],cars[j]);
@@ -133,7 +145,8 @@ function tick(dt){
   else me[t.type===3?'shield':'fury']=7
  }else if(t.type===1||t.type===2){
   if(!dronePickup(t)&&t.type===1){
-   const c=cars.find(c=>c!==me&&c.hp>0&&c.flat&&dist(c,t)<2.5);
+   // Rivals use a repair for a flat tyre, or when they came here to patch up (brains.js retreat).
+   const c=cars.find(c=>c!==me&&c.hp>0&&(c.flat||c.brain?.mode==='retreat')&&dist(c,t)<2.5);
    if(c){service(c);t.cool=16}
   }
  }
@@ -146,7 +159,8 @@ function tick(dt){
  if(roaming){me.hp=me.max;return}
  if(!me.hp)detonate(me);
  else if(cars.slice(1).every(o=>!o.hp))finish('Last car standing',true);
- else if(!people.some(p=>p.alive||p.remaining>0)&&stats.down>0)finish('Streets cleared',true);
+ // Streets cleared once 90% of humans are down and none are still mid-effect (burning or stunned).
+ else if(people.length&&!humansLeftToClear()&&!people.some(p=>!p.alive&&p.remaining>0)&&stats.down>0)finish('Streets cleared',true);
  else if(me.progress>=lapGoal)finish('First across',true);
  else if(cars.some(o=>o.hp>0&&o.progress>=lapGoal))finish('Outraced',false)
 }

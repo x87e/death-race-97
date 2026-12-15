@@ -11,7 +11,8 @@ const gl=new Proxy({
 },{get:(o,k)=>k in o?o[k]:noop});
 eval(fs.readFileSync("index.html","utf8").split("<script>")[1].split("</script>")[0]+`
 
-if(save.cash!==656||save.owned.length!==7||!save.owned.includes(14)||chosen!==7)throw Error('migration');
+// Old save owned [0,1,2,7,11]; it gains the starters it lacked (14, Siren 15 and Kilo 4) = 8 riders.
+if(save.cash!==656||save.owned.length!==8||!save.owned.includes(14)||!save.owned.includes(KILO)||chosen!==7)throw Error('migration');
 for(let [k,m] of [[0,0],[1,1],[2,2],[3,3],[2,4],[0,4],[0,3]]){
  selectDetail(k);save.map=m;menu();start();
  if(!roaming&&dogs.length!==8)throw Error('population');

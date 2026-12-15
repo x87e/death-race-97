@@ -2,17 +2,19 @@ const groups=[{name:'Runner',points:18,speed:3.95},{name:'Worker',points:12,spee
 function populate(){
  let r=rng(17402+save.map);dogs=[];
  const count=densities[roaming?save.roamDensity:save.raceDensity];
- const clusters=count===52?13:26;
+ const clusters=count===densities.Sparse?13:26;
  if(!count){crowd=[];return}
  for(let j=0;j<clusters;j++){
  let center=at(Math.floor((j+.55)*track.length/clusters)),side=j%2?1:-1;
- for(let k=0;k<count/clusters;k++){
- let kind=(j+k)%3,home=offset(center,side*(5.35+2.35*(k%3)),Math.floor(k/3)*2.29-1.26+r()*.68);
+ // Share the exact Settings count between clusters (some get one more than others).
+ const inCluster=Math.round((j+1)*count/clusters)-Math.round(j*count/clusters);
+ for(let k=0;k<inCluster;k++){
+ let kind=(j+k)%3,home=offset(center,side*(5.35+2.35*(k%3))*ROAD_SPREAD,Math.floor(k/3)*2.29-1.26+r()*.68);
  if(blockage(home))home=offset(home,-side*3.1,0);
  people.push({...home,home,kind,phase:r()*TAU,stride:k,alive:true,jam:0,y:0})
  }
  if(Math.floor((j+1)*8/clusters)>Math.floor(j*8/clusters)){
- let home=offset(center,-side*8.45,4.1);
+ let home=offset(center,-side*8.45*ROAD_SPREAD,4.1);
  dogs.push({...home,home,kind:3,phase:r()*TAU,stride:0,alive:true,jam:0,y:0})
  }}
  crowd=people.concat(dogs)
@@ -25,7 +27,7 @@ function moveCrowd(dt){
  let v=groups[p.kind].speed*(p.soaked?.26:1),alert=cars.some(o=>o.hp>0&&Math.abs(o.v)>6&&(o.x-p.x)**2+(o.z-p.z)**2<256);
  let t=clock*v*.169+p.phase,dir=cos(t)>0?1:-1;
  p.stride+=dt*v*(alert?4.45:2.52);
- let q=offset(p.home,(p.soaked?sin(clock*7+p.phase)*2:0)+sin(t)*3.68+(alert?dir*1.75:0),.5*cos(t*.82));
+ let q=offset(p.home,(p.soaked?sin(clock*7+p.phase)*2:0)+sin(t)*3.68*ROAD_SPREAD+(alert?dir*1.75:0),.5*cos(t*.82));
  let d=dist(p,q),step=clamp(dt*v*(alert?1.65:1)/Math.max(d,.01),0,1);
  let x=mix(p.x,q.x,step),z=mix(p.z,q.z,step);
  if(!blockage({x,z},.42)){p.x=x;p.z=z}
@@ -70,8 +72,14 @@ function breakApart(p,o,speed){
  }
  if(chunks.length>90)chunks.splice(0,chunks.length-90)
 }
+// Humans that must be down for Streets cleared (dogs never count).
+function humansToClear(){return Math.ceil(people.length*STREETS_CLEARED_SHARE)}
+// Humans already down, including any still burning or stunned.
+function humansDown(){return people.filter(p=>!p.alive).length}
+// How many more the player still needs; shown as HUMANS in the race HUD.
+function humansLeftToClear(){return Math.max(0,humansToClear()-humansDown())}
 function down(p,by,contact=false,effect='hit'){
- if(!p.alive||p.kind!==3&&by!==me&&people.filter(q=>q.alive).length===1)return;
+ if(!p.alive||p.kind!==3&&by!==me&&humansDown()+1>=humansToClear())return;
  p.alive=false;
  let dog=p.kind===3,speed=contact?clamp(by.v*.42,-7,19):2;
  Object.assign(p,{fall:0,tilt:0,y:.93,vx:sin(by.a)*speed,vz:cos(by.a)*speed,vy:contact?3.2:1});

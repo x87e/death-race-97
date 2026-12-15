@@ -13,8 +13,14 @@ function service(o){
  o.hp=Math.min(o.max,o.hp+o.max*.24);
  o.flat=0;o.dents=o.dents.map(v=>v*.35);o.loss=lossLevel(o)
 }
-function deviceTarget(o,range,cone){
- let c=arcadeTarget(o,range,cone,true);
+// Speed a water cannon washes a downed pedestrian or dog along the jet (m/s).
+const WATER_WASH_SPEED=7.5;
+// Speed a harpooned pedestrian or dog is dragged back towards the shooter (m/s).
+const HARPOON_REEL_SPEED=9;
+// Lock for the targeted devices. A rival car always comes first; with withCrowd set,
+// a pedestrian or dog in the same cone is taken when no car is there.
+function deviceTarget(o,range,cone,withCrowd=false){
+ let c=arcadeTarget(o,range,cone,true)||(withCrowd?arcadeTarget(o,range,cone):null);
  if(!c)return null;
  let d=dist(o,c);
  for(let j=2;j<d-1;j+=.55)
@@ -35,7 +41,12 @@ function activateDevice(o,w){
    if(t===o||t.hp<=0||t.alive===false||Math.abs(o.y-t.y)>2)continue;
    let x=t.x-o.x,z=t.z-o.z,ahead=x*sin(o.a)+z*cos(o.a),side=x*cos(o.a)-z*sin(o.a);
    if(ahead<0||ahead>end||Math.abs(side)>1.28+.135*ahead)continue;
-   if(t.alive){t.soaked=1.4;continue}
+   if(t.alive){
+    // People and dogs in the jet are knocked flat and washed along it.
+    down(t,o,false,'hit');
+    if(!t.alive){t.vx=sin(o.a)*WATER_WASH_SPEED;t.vz=cos(o.a)*WATER_WASH_SPEED;t.vy=1.6;t.soaked=1.4}
+    continue
+   }
    if(t.shield>0)continue;
    if(!t.wet){t.sprayDir=Math.sign(side)||((t.id%2)?1:-1);tag(o,t)}
    t.wet=1.1;t.v*=.93;t.side+=t.sprayDir*.62;
@@ -47,7 +58,13 @@ function activateDevice(o,w){
    c.emp=2.4;c.turbo=c.turnRate=c.steer=0;c.boosting=false;tag(o,c);sparks(c,9,color)
   }
  }else if(w===11||w===12){
-  let c=deviceTarget(o,w===11?43:55,.26);
+  let c=deviceTarget(o,w===11?43:55,.26,w===11);
+  if(c&&c.alive){
+   // Harpoon into a pedestrian or dog: down them and reel the body in towards the car.
+   fireLine(o,c,color);down(c,o,false,'hit');
+   if(!c.alive){const d=Math.max(1,dist(o,c));c.vx=(o.x-c.x)/d*HARPOON_REEL_SPEED;c.vz=(o.z-c.z)/d*HARPOON_REEL_SPEED;c.vy=2.4}
+   return
+  }
   if(!c||c.shield>0){
    fireLine(o,c||offset(o,0,32),color);
    if(user)msg(c?'Shielded':'No lock',.65);return
@@ -135,6 +152,14 @@ function roadEffects(dt){
  pulses=pulses.filter(p=>p.life>0);
  for(let q of roadDrops){
   q.life-=dt;
+  // Pedestrians and dogs who walk into a fire line burn; a spike strip cuts them down.
+  // Strips stay down for cars afterwards.
+  for(let p of crowd){
+   if(!p.alive)continue;
+   let x=p.x-q.x,z=p.z-q.z;
+   if(Math.abs(x*cos(q.a)-z*sin(q.a))>4.5||Math.abs(x*sin(q.a)+z*cos(q.a))>1.85)continue;
+   down(p,q.owner,false,q.fire?'burn':'hit')
+  }
   for(let c of cars){
    if(!c.hp||c===q.owner||c.shield||c.air||c.y>.38)continue;
    let x=c.x-q.x,z=c.z-q.z,lateral=x*cos(q.a)-z*sin(q.a);

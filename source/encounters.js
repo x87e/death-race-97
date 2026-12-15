@@ -34,7 +34,7 @@ function prepareEncounters(){
   for(let side of [sign,-sign]){
    let ok=true;
    for(let j=-24;j<=24;j+=3){
-    let x=side*16*clamp((26-Math.abs(j))/14,0,1);
+    let x=roadside(side*16)*clamp((26-Math.abs(j))/14,0,1);
     if(!clear(offset(p,x,j),3.6)){ok=false;break}
    }
    if(ok)return {...p,side,crossings:0,armed:0,broken:false}
@@ -42,31 +42,31 @@ function prepareEncounters(){
  });
  // The rig follows a clear crossing, never a teleport across the circuit.
  hauler=next('truck',p=>{
-  for(let x=-24;x<=24;x+=3)if(!clear(offset(p,x),3.3))return;
+  for(let x=-24-ROAD_WIDENING;x<=24+ROAD_WIDENING;x+=3)if(!clear(offset(p,x),3.3))return;
   const side=r()<.5?1:-1;
-  if(dist(offset(p,side*19),nearest(offset(p,side*19)))<=12)return;
-  return {...offset(p,side*19),home:p,side,phase:0,wait:r()*4}
+  if(dist(offset(p,roadside(side*19)),nearest(offset(p,roadside(side*19))))<=roadside(12))return;
+  return {...offset(p,roadside(side*19)),home:p,side,phase:0,wait:r()*4}
  });
  hauler.a=hauler.home.a-hauler.side*PI/2;
  wagon=next('wagon',p=>{
-  let q=offset(p,(r()<.5?1:-1)*(25+17*r()));
-  if(dist(q,nearest(q))>19&&clear(q,4))return {...q,home:q,y:4.5,jitter:r,cool:1,target:null,fire:0}
+  let q=offset(p,(r()<.5?1:-1)*(25+ROAD_WIDENING+17*r()));
+  if(dist(q,nearest(q))>roadside(19)&&clear(q,4))return {...q,home:q,y:4.5,jitter:r,cool:1,target:null,fire:0}
  });
- next('acid',p=>offset(p,(r()<.5?-1:1)*3.2));
- next('radiation',p=>offset(p,(r()<.5?-1:1)*2.2));
+ next('acid',p=>offset(p,(r()<.5?-1:1)*3.2*ROAD_SPREAD));
+ next('radiation',p=>offset(p,(r()<.5?-1:1)*2.2*ROAD_SPREAD));
  storm=next('storm',p=>({...p,age:-1,density:0}));
  if(save.map===0||save.map===4)storm.label='Sand';
  // Keep collectible counts intact, moving anything above the gap onto the approach.
  for(const t of items)if(dist(t,bridge)<11){
   let [x,z]=localXZ(bridge,t);
-  if(Math.abs(x)<10&&Math.abs(z)<8)Object.assign(t,offset(bridge,x,z-19))
+  if(Math.abs(x)<roadside(10)&&Math.abs(z)<8)Object.assign(t,offset(bridge,x,z-19))
  }
 }
 function bridgeContact(o,b){
  const [x,z]=localXZ(b,o);
- if(Math.abs(z)>28||Math.abs(x)>22)return false;
+ if(Math.abs(z)>28||Math.abs(x)>roadside(22))return false;
  if(!b.broken){
-  if(Math.abs(x)<10&&Math.abs(z)<5&&!o.onDeck)o.onDeck=Math.sign(z)||-1;
+  if(Math.abs(x)<roadside(10)&&Math.abs(z)<5&&!o.onDeck)o.onDeck=Math.sign(z)||-1;
   if(o.onDeck&&Math.abs(z)>7){
    if(o.onDeck*z<0)b.crossings++;
    o.onDeck=0;
@@ -74,7 +74,7 @@ function bridgeContact(o,b){
   }
   return false
  }
- if(Math.abs(x)>10.45){if(!o.air)o.v*=.992;return false}
+ if(Math.abs(x)>roadside(10.45)){if(!o.air)o.v*=.992;return false}
  if(o.air||o.y>.3||o.safe)return false;
  const ahead=o.v*cos(o.a-b.a);
  if(Math.abs(z)>=6.8&&Math.abs(z)<9.5&&ahead*z<0&&Math.abs(ahead)>=22){
@@ -117,7 +117,7 @@ function updateEncounters(dt){
    bridge.broken=true;
    soundAt(bridge,'wreck',.89,.83,145)
    if(dist(me,bridge)<85){msg('Bridge down · jump or detour',2);shake=.19}
-   for(let j=-4;j<=4;j++)sparks(offset(bridge,j*2),4,'#cb874d',.4)
+   for(let j=-4;j<=4;j++)sparks(offset(bridge,j*2*ROAD_SPREAD),4,'#cb874d',.4)
   }
  }
  if(storm.age<0&&dist(me,storm)<34){storm.age=0;msg(storm.label+' storm · watch radar',1.3)}
@@ -129,7 +129,7 @@ function updateEncounters(dt){
  if(t.wait<=0){
   t.phase+=dt*.18;
   const k=t.phase;
-  const x=t.side*19*cos(k),z=-3.4*sin(2*k);
+  const x=roadside(t.side*19)*cos(k),z=-3.4*sin(2*k);
   const q=offset(t.home,x,z);
   t.a=Math.atan2(q.x-t.x,q.z-t.z);t.x=q.x;t.z=q.z
  }
@@ -156,7 +156,7 @@ function updateEncounters(dt){
   let best=87,focus=null;
   for(const o of cars){
    const d=dist(o,w);
-   if(!o.hp||d>best||dist(o,nearest(o))<=11)continue;
+   if(!o.hp||d>best||dist(o,nearest(o))<=roadside(11))continue;
    let blocked=false;
    for(let j=2;j<d-1;j+=2){
     const u=j/d;
@@ -172,13 +172,13 @@ function updateEncounters(dt){
    if(focus===me)msg('Refuse Wagon · return to road',1.1)
   }
  }
- if(w.target&&(!w.target.hp||dist(w,w.target)>95||dist(w.target,nearest(w.target))<=11))w.target=null;
+ if(w.target&&(!w.target.hp||dist(w,w.target)>95||dist(w.target,nearest(w.target))<=roadside(11)))w.target=null;
  const goal=w.target||w.home,d=dist(w,goal);
  if(d>.05){
   w.a=Math.atan2(goal.x-w.x,goal.z-w.z);
   if(!w.target||d>17){
    const q=offset(w,0,Math.min(d,dt*(w.target?9:5)));
-   if(dist(q,nearest(q))>13&&dist(q,w.home)<64&&!blockage(q,4))Object.assign(w,q)
+   if(dist(q,nearest(q))>roadside(13)&&dist(q,w.home)<64&&!blockage(q,4))Object.assign(w,q)
   }
  }
  w.y=4.6+.31*sin(clock*2.35)

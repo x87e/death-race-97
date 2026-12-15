@@ -12,7 +12,7 @@ function solids(){
  let k=i*4096+j;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(q)
  }
  }
- if(carrier)for(let side of [-1,1])put(carrier,side*13,0,2,27,9,'hull');
+ if(carrier)for(let side of [-1,1])put(carrier,roadside(side*13),0,2,27,9,'hull');
  for(let [i,p] of props.entries()){
  let r=save.map===1?.42:save.map===0&&p.t%3===0?.576:.444;
  put(p,0,0,p.w*r,p.w*r,p.h,'tower',save.map!==1);
@@ -20,26 +20,26 @@ function solids(){
  if(dist(nearest(p),p)<66&&save.map!==2)for(let s of [-1,1])put(p,s*p.w*.45,-p.w*.5,1.6,1.16,2.4,'container')
  }
  for(let p of track){
- if(p.i%4===0)for(let s of [-1,1])put(p,s*11,0,.136,.136,1.55,'post',true,true);
- if(p.i%6===0)put(p,p.i%12?16:-16,0,.2,.2,10,'pole',true);
+ if(p.i%4===0)for(let s of [-1,1])put(p,roadside(s*11),0,.136,.136,1.55,'post',true,true);
+ if(p.i%6===0)put(p,roadside(p.i%12?16:-16),0,.2,.2,10,'pole',true);
  if(p.i%3===0){
  let bend=angle(at(p.i+5).a-p.a);
- if(Math.abs(bend)>.24)put(p,bend>0?-11.38:11.38,0,.92,.13,2.4,'chevron')
+ if(Math.abs(bend)>.24)put(p,roadside(bend>0?-11.38:11.38),0,.92,.13,2.4,'chevron')
  }
  }
- for(let g of gates)for(let s of [-1,1])put(g,12*s,0,.235,.235,8.5,'gate',true);
- for(let i=save.map===2?5:7;i<track.length;i+=23)for(let s of [-1,1])put(at(i),(i%2?19:-19)+3*s,0,.24,.24,8,'sign',true);
+ for(let g of gates)for(let s of [-1,1])put(g,roadside(12*s),0,.235,.235,8.5,'gate',true);
+ for(let i=save.map===2?5:7;i<track.length;i+=23)for(let s of [-1,1])put(at(i),roadside(i%2?19:-19)+3*s,0,.24,.24,8,'sign',true);
  let r=rng(1899+save.map);
  for(let i=3;i<track.length;i+=12){
- let s=(i-3)%24?1:-1,p=offset(at(i),s*15.5);
+ let s=(i-3)%24?1:-1,p=offset(at(i),roadside(s*15.5));
  put(p,0,0,.155,7.13,2.52,'fence');
  for(let k=0;k<6;k++)r();
  for(let j=0;j<4;j++)put(p,-s*(.72+r()*1.64),r()*5-6,.42,.42,1.06,j%2?'drum':'barrel',true,true)
  }
  for(let i=9;i<track.length;i+=32){
  let p=at(i);r();
- for(let s of [-1,1])if(save.map!==2)put(p,s*15,0,.66,.72,10,'bridge');
- else for(let j=0;j<4;j++){put(p,s*(21+r()*6),6*j-12,6.15,6.15,6,'rocks',true);r()}
+ for(let s of [-1,1])if(save.map!==2)put(p,roadside(s*15),0,.66,.72,10,'bridge');
+ else for(let j=0;j<4;j++){put(p,roadside(s*(21+r()*6)),6*j-12,6.15,6.15,6,'rocks',true);r()}
  }
  for(let j=0;j<12;j++)put(zones[0],35*sin(TAU*j/12),35*cos(TAU*j/12),.59,.59,14,'column',true);
  for(let s of [-1,1]){
@@ -48,7 +48,7 @@ function solids(){
  }
  // Keep the backs and sides clear of off-road buttresses and pillars.
  function runway(p){
- if(dist(nearest(p),p)<22||zones.some(q=>dist(q,p)<44)||ramps.some(q=>dist(q,p)<36))return false;
+ if(dist(nearest(p),p)<22+ROAD_WIDENING||zones.some(q=>dist(q,p)<44)||ramps.some(q=>dist(q,p)<36))return false;
  for(let z=-11;z<=15;z+=2)for(let x of [-5,0,5]){
  let q=offset(p,x,z),near=cells.get(bin(q.x,q.z));
  if(near?.some(s=>contact(s,q.x,q.z,2.85)))return false
@@ -72,7 +72,7 @@ function solids(){
  for(let p of ramps)put(p,0,5.94,4,.09,2.47,'rampBack');
  // Keep turnoffs clear. Both renderers and physics use these same footprints.
  function clearSite(p,r){
- if(dist(nearest(p),p)<r+10.9||zones.some(q=>dist(p,q)<r+33))return false;
+ if(dist(nearest(p),p)<r+10.9+ROAD_WIDENING||zones.some(q=>dist(p,q)<r+33))return false;
  for(let [a,b] of roads){
  let x=b.x-a.x,z=b.z-a.z,t=clamp(((p.x-a.x)*x+(p.z-a.z)*z)/(x*x+z*z),0,1);
  if(Math.hypot(p.x-a.x-x*t,p.z-a.z-z*t)<r+5.6)return false
@@ -80,11 +80,20 @@ function solids(){
  return obstacles.every(q=>dist(q,p)>r+Math.hypot(q.w,q.l))
  }
  for(let i=4;i<track.length;i+=9){
- let s=i%2?1:-1,node=at(i),p=offset(node,12.39*s);
- if(!roads.some(([a,b])=>dist(p,b)<18)&&dist(nearest(p),p)>11.69&&!ramps.some(q=>dist(q,p)<14))
+ let s=i%2?1:-1,node=at(i),p=offset(node,roadside(12.39*s));
+ // A concrete block just inside a fence leaves a slot only slightly wider
+ // than a car, and a sliding car can wedge in it and be squeezed through
+ // the block. Where a block overlaps a fence on its side, butt it up
+ // against the fence instead so there is no slot.
+ const fence=obstacles.find(q=>q.kind==='fence'&&dist(q,p)<11);
+ if(fence){
+  const across=(fence.x-node.x)*cos(node.a)-(fence.z-node.z)*sin(node.a);
+  if(Math.sign(across)===s)p=offset(node,across-s*(fence.w+.58+.05))
+ }
+ if(!roads.some(([a,b])=>dist(p,b)<18)&&dist(nearest(p),p)>11.69+ROAD_WIDENING&&!ramps.some(q=>dist(q,p)<14))
  put(p,0,0,.58,3.49,1.15,'concrete');
  for(let direction of [s,-s]){
- for(let width of [25,34,47]){
+ for(let width of [25,34,47].map(w=>w+ROAD_WIDENING)){
  let site=offset(node,direction*width);
  if(!clearSite(site,8.3))continue;
  site.a+=direction===1?PI:0;
@@ -96,9 +105,9 @@ function solids(){
  // A few wrecks, roadworks and loose drums intrude into the outer lanes.
  for(let i=6;i<track.length-3;i+=13){
  let p=at(i),s=i%2?1:-1;
- put(p,7.87*s,0,1.22,.55,1.07,'barricade',false,true);
- put(p,6.05*s,-1,.43,.43,1.1,'drum',true,true);
- put(p,9.16*s,-2.4,.39,.39,1,'cone',true,true)
+ put(p,roadside(7.87*s),0,1.22,.55,1.07,'barricade',false,true);
+ put(p,roadside(6.05*s),-1,.43,.43,1.1,'drum',true,true);
+ put(p,roadside(9.16*s),-2.4,.39,.39,1,'cone',true,true)
  }
 }
 function contact(q,x,z,r){
@@ -172,13 +181,13 @@ const outerRoutes=[
 let backRoad=[];
 function routes(){
  let cx=track.reduce((s,p)=>s+p.x,0)/track.length,cz=track.reduce((s,p)=>s+p.z,0)/track.length;
- bounds={x:cx,z:cz,r:736};
- carrier=save.map===4?{x:0,z:96,a:0}:null;
+ bounds={x:cx,z:cz,r:736*MAP_SCALE};                     // District boundary radius.
+ carrier=save.map===4?{x:0,z:96*MAP_SCALE,a:0}:null;     // Crashed carrier on Area 52's start straight.
  gates=Array.from({length:9},(_,i)=>at(Math.round((i+1)*track.length/9)));
  zones=[
  {x:cx,z:cz,a:0,name:['Foundry','Dry Dock','The Pit','Tycho','Ground Zero'][save.map]},
- {x:cx-436,z:cz+194,a:.34,name:['Skybridge','Breakwater','Array 6','Ice Mine','Black Site'][save.map]},
- {x:cx+390,z:cz-332,a:-.41,name:['Kilns','Spillway','Red Pass','Airlock 9','Hangar 18'][save.map]}
+ {x:cx-436*MAP_SCALE,z:cz+194*MAP_SCALE,a:.34,name:['Skybridge','Breakwater','Array 6','Ice Mine','Black Site'][save.map]},
+ {x:cx+390*MAP_SCALE,z:cz-332*MAP_SCALE,a:-.41,name:['Kilns','Spillway','Red Pass','Airlock 9','Hangar 18'][save.map]}
  ];
  roads=[];ramps=[];
  function link(a,b,jump){
@@ -188,7 +197,7 @@ function routes(){
  }
  for(let i=0;i<9;i++)link(i===8?zones[2]:i===0?zones[1]:zones[0],gates[i],i%2===0);
  for(let i=0;i<3;i++)link(zones[i],zones[(i+1)%3],true);
- backRoad=(outerRoutes[save.map]||[]).map(([x,z])=>({x:cx+x,z:cz+z}));
+ backRoad=(outerRoutes[save.map]||[]).map(([x,z])=>({x:cx+x*MAP_SCALE,z:cz+z*MAP_SCALE}));
  let trail=[zones[1],...backRoad,zones[2]];
  for(let i=1;i<trail.length;i++)link(trail[i-1],trail[i],i===2||i===trail.length-2);
  function clear(p){
@@ -198,9 +207,9 @@ function routes(){
  }
  props=props.filter(clear);
  let r=rng(765+save.map);
- for(let i=0;i<235;i++){
- let a=r()*TAU,d=65+r()*632,p={x:cx+d*sin(a),z:cz+d*cos(a),w:7+r()*17,h:9+r()*41,t:i%5,a:r()*3};
- if(dist(nearest(p),p)>p.w*.72+16&&clear(p)&&props.every(o=>dist(p,o)>p.w*.6+o.w*.6+4))props.push(p)
+ for(let i=0;i<Math.round(235*MAP_SCALE**2);i++){
+ let a=r()*TAU,d=(65+r()*632)*MAP_SCALE,p={x:cx+d*sin(a),z:cz+d*cos(a),w:7+r()*17,h:9+r()*41,t:i%5,a:r()*3};
+ if(dist(nearest(p),p)>p.w*.72+16+ROAD_WIDENING&&clear(p)&&props.every(o=>dist(p,o)>p.w*.6+o.w*.6+4))props.push(p)
  }
 }
 function nextGate(){return gates[stage%gates.length]}
@@ -262,7 +271,7 @@ function routeMap(c){
  c.lineCap='round';c.lineJoin='round';
  for(let [a,b] of roads)line(a,b,'#735a43',scale*7);
  for(let col of ['#bda889','#4a4944']){
- c.beginPath();c.moveTo(...P(track[0]));for(let p of track)c.lineTo(...P(p));c.closePath();c.lineWidth=Math.max(3,scale*19)-(col==='#4a4944'?1.6:0);c.strokeStyle=col;c.stroke()
+ c.beginPath();c.moveTo(...P(track[0]));for(let p of track)c.lineTo(...P(p));c.closePath();c.lineWidth=Math.max(3,scale*19*ROAD_EDGE/ROAD_EDGE_ORIGINAL)-(col==='#4a4944'?1.6:0);c.strokeStyle=col;c.stroke()
  }
  if(!roaming){for(let i=1;i<=track.length;i+=2)line(at(i-1),at(i),'#d0be9688',.9)}
  for(let o of ramps){let [x,y]=P(o);c.save();c.translate(x,y);c.rotate(o.a-(wide?0:me.a));c.fillStyle='#ff7036';c.fillRect(-2,-1,4,2);c.fillRect(-1,-3,2,2);c.restore()}
@@ -275,7 +284,7 @@ function routeMap(c){
  for(let p of sites){
   if(p===storm&&storm.age>=7)continue;
   if(p===bridge){
-   const k=p.side*16,path=[[0,-26],[k,-12],[k,12],[0,26]].map(([x,z])=>offset(p,x,z));
+   const k=roadside(p.side*16),path=[[0,-26],[k,-12],[k,12],[0,26]].map(([x,z])=>offset(p,x,z));
    for(let i=1;i<path.length;i++)line(path[i-1],path[i],p.color,1.37)
   }
   const [x,y]=P(p),col=p.broken?'#ff7834':p.color;
@@ -287,7 +296,7 @@ function routeMap(c){
  let g=nextGate(),[gx,gy]=P(g);
  for(let [i,o] of gates.entries()){
  if(wide){let [x,y]=P(o);disk(x,y,3.7,g===o?'#55ffdf':'#313b3e');label(i+1,x,y+1.6,g===o?'#081919':'#fff1ce',4.8)}
- else line(offset(o,-11),offset(o,11),g===o?'#64ffe0':'#d0b88988',g===o?3:1)
+ else line(offset(o,roadside(-11)),offset(o,roadside(11)),g===o?'#64ffe0':'#d0b88988',g===o?3:1)
  }
  if(!wide){
  let m=Math.max(1,Math.abs(gx-100)/90,(98-gy)/73,(gy-98)/48),x=100+(gx-100)/m,y=98+(gy-98)/m;

@@ -27,24 +27,30 @@ run(`
  Math.random=rng(1009);
  assert.equal(chosen,1);
  const before=JSON.stringify(save);
+ // Pages: Future Riders 1/2 (Rook, Nyx, Flint), Future Riders 2/2 (Torque, Siren, Kilo), Special Vehicles.
+ assert.ok(driverCards().includes('Future Riders'));
  browseDrivers(1);
- assert.equal(chosen,1);assert.equal(driver[1],'Static Kiss');assert.equal(JSON.stringify(save),before);
+ assert.equal(chosen,1);assert.equal(driver[1],'Speedkill');assert.equal(JSON.stringify(save),before);
  assert.equal($('driverPicker').innerHTML.match(/class="pick /g).length,3);
+ assert.ok($('driverPicker').innerHTML.includes('Future Riders'));
+ assert.ok($('driverPicker').innerHTML.includes('Kilo')&&$('driverPicker').innerHTML.includes('Dog Star'));
+ browseDrivers(1);assert.equal(chosen,1);
  assert.ok($('driverPicker').innerHTML.includes('Special Vehicles'));
  for(const id of specials)assert.ok($('driverPicker').innerHTML.includes(drivers[id][1]));
- browseDrivers(1);assert.equal(chosen,1);
- assert.ok($('driverPicker').innerHTML.includes('Kilo'));
  selectDriver(4);
  assert.equal(driver[1],'Dog Star');assert.equal(JSON.parse(saved.deathRace97v1).driver,4);
  browseDrivers(-1);assert.equal(chosen,4);start();assert.equal(me.id,4);
- assert.equal(me.color,paints[3]);
- for(let count=5;count<=16;count++){
+ // Resprays belong to one car: the saved fleet-wide respray (paint 3) moved to Speedkill,
+ // the car that was active, so Dog Star keeps its factory paint and Speedkill keeps the respray.
+ assert.equal(me.color,drivers[4][3]);assert.equal(save.resprays[1],3);assert.equal(playerPaint(1),paints[3]);
+ for(let count=6;count<=16;count++){
   save.owned=[...starters,...drivers.map((d,i)=>i).filter(i=>!starters.includes(i))].slice(0,count);
   selectDriver(0);browseDrivers(-1);
   let seen=new Set();
   for(let k=0;k<rosterPages().length;k++){
    let rows=[...driverCards().matchAll(/onclick="selectDriver\\((\\d+)\\)"/g)];
-   assert.equal(rows.length,k===0?5:k===1?3:Math.min(5,count-5*(k-1)));
+   // Two Future Riders pages, one Special Vehicles page, then Unlocked pages of up to three.
+   assert.equal(rows.length,k<3?3:Math.min(3,count-6-3*(k-3)));
    for(let row of rows)seen.add(+row[1]);
    browseDrivers(1)
   }
@@ -52,10 +58,10 @@ run(`
   for(let k=0;k<rosterPages().length;k++)browseDrivers(-1);
   assert.equal(rosterPage,0)
  }
- console.log('Roster browsing, explicit selection and custom paint passed for 5–16 drivers.');
+ console.log('Roster browsing, explicit selection and custom paint passed for 6–16 drivers.');
  for(const id of specials){
   selectDriver(id);
-  assert.equal(rosterPage,1);assert.equal(JSON.parse(saved.deathRace97v1).driver,id);
+  assert.equal(rosterPage,2);assert.equal(JSON.parse(saved.deathRace97v1).driver,id);
   assert.ok(!save.owned.includes(id));
   for(const quality of [0,1,2,3]){
    selectDetail(quality);draws.clear();showroom();
@@ -80,6 +86,23 @@ run(`
   }
   console.log(driver[1],'showroom, race, wheels, damage and paint passed across four detail settings')
  }
+ // Shark Bait has a body of its own: check its wheels sit on both spinning axles, then race and wreck it.
+ selectDriver(SIREN);
+ for(const quality of [1,2,3]){
+  selectDetail(quality);draws.clear();showroom();assert.ok(!gpuFailed);
+  const mesh=draws.get('0,32');
+  assert.ok(mesh&&mesh.length>30000);
+  const front=new Set(),rear=new Set();
+  for(let i=0;i<mesh.length;i+=10){
+   if(mesh[i+9]%32<10)continue;
+   (mesh[i+2]>0?front:rear).add(Math.sign(mesh[i]))
+  }
+  assert.equal(front.size,2);assert.equal(rear.size,2);
+  start();clock=1;assert.equal(me.id,SIREN);
+  tick(1/60);draws.clear();renderRace();assert.ok(draws.has([me.x,me.z].join(',')));
+  me.loss=4;me.hp=0;renderRace()
+ }
+ console.log('Shark Bait showroom, race, wheels and damage passed across three detail settings');
  selectDetail(0);
  selectDriver(4);start();clock=1;keys.KeyW=true;combat=13;
  const field=cars.slice();assert.equal(field.length,16);

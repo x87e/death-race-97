@@ -1,14 +1,43 @@
 // Track furniture is anchored to the road spline. Leave the racing line clear.
 const hazardInk={pit:'#ff763b',oil:'#d795ff',launch:'#39f6e5'};
+// Spike pits no longer stop a car. Every car, the player's included, loses half its
+// speed on the way in, is held to half its top speed while any wheel is in the pit,
+// and takes damage on entry and for as long as it stays in.
+const PIT_SPEED_SHARE=.5;            // Fraction of speed kept on entry, and of top speed allowed inside.
+const PIT_ENTRY_DAMAGE=10;           // Hit points lost when a car drops into the pit.
+const PIT_DAMAGE_PER_SECOND=12;      // Further hit points lost per second spent in it.
+const PIT_DAMAGE_STEP=2;             // Ongoing damage is applied in chunks this size (one spark burst each).
+const PIT_GRACE=.12;                 // Seconds the slowdown lingers after leaving, so a bounce doesn't reset it.
+// True if car o is over hazard p's footprint (same rectangle test for every hazard).
+function overHazard(o,p){
+ const x=o.x-p.x,z=o.z-p.z;
+ return Math.abs(x)<=6&&Math.abs(z)<=6&&Math.abs(x*p.c-z*p.s)<=p.w+.28&&Math.abs(x*p.s+z*p.c)<=p.l+.35
+}
+// Spike pit contact, checked every frame for every car that is on the ground.
+function spikePits(o,dt){
+ o.spiked=Math.max(0,(o.spiked||0)-dt);
+ if(o.air)return;
+ const pit=hazards.find(p=>p.kind==='pit'&&overHazard(o,p));
+ if(!pit)return;
+ if(!o.spiked){
+  // Dropping in: half the speed goes at once, a jolt through the suspension and the first bite.
+  o.v*=PIT_SPEED_SHARE;o.side*=PIT_SPEED_SHARE;o.bounce=Math.max(o.bounce,.9);o.pitDamage=0;
+  hurt(o,PIT_ENTRY_DAMAGE,null,false);sparks(o,10,'#ffb46a');
+  if(o===me){shake=.16;msg('Spike pit',1.1);soundAt(o,'metal',.63,.61)}
+ }
+ o.spiked=PIT_GRACE;
+ o.pitDamage=(o.pitDamage||0)+PIT_DAMAGE_PER_SECOND*dt;
+ if(o.pitDamage>=PIT_DAMAGE_STEP){hurt(o,o.pitDamage,null,false);o.pitDamage=0;if(o===me)soundAt(o,'metal',.22,.8,50,.1)}
+}
 let hazards=[],carrier=null;
 function setHazards(){
  hazards=[];
- const startAt=carrier?23:10;
+ const startAt=carrier?Math.round(23*MAP_SCALE):10;
  for(let i=startAt,j=0;i<track.length-7;i+=17,j++){
   const kind=['oil','launch','pit'][(j+save.map)%3];
   for(let k=0;k<8;k++){
    let node=at(i+k),side=(j+k)%2?1:-1;
-   let p=offset(node,side*(kind==='pit'?6.55:5.8));
+   let p=offset(node,side*(kind==='pit'?6.55:5.8)*ROAD_SPREAD);
    if(gates.some(g=>dist(g,p)<15)||obstacles.some(o=>dist(o,p)<Math.hypot(o.w,o.l)+4.45))continue;
    hazards.push({...p,kind,w:2.58,l:3.7,c:cos(p.a),s:sin(p.a)});break
   }
@@ -23,18 +52,13 @@ function roadContact(o,dt){
   if(!o.trapped){o.safe=2.8;o.y=0;o.v=5;o.bounce=1.4}
   return true
  }
+ spikePits(o,dt);   // Every frame: a pit keeps biting for as long as the car is in it.
  if(o.safe||o.air)return false;
  for(let p of hazards){
-  let x=o.x-p.x,z=o.z-p.z;
-  if(Math.abs(x)>6||Math.abs(z)>6||Math.abs(x*p.c-z*p.s)>p.w+.28||Math.abs(x*p.s+z*p.c)>p.l+.35)continue;
+  if(p.kind==='pit'||!overHazard(o,p))continue;   // Pits slow and damage every frame (spikePits above).
   o.safe=1.7;
-  if(p.kind==='pit'){
-   o.trapped=2.15;o.v=o.side=0;o.y=-.58;
-   if(o===me){shake=.16;msg('Spike pit · '+hint('KeyR')+' recover',1.9);soundAt(o,'metal',.63,.61)}
-   return true
-  }
   if(p.kind==='oil'){
-   o.slick=2.35;o.yaw+=Math.sign(o.steer||x||1)*clamp(Math.abs(o.v)*.052,0,1.24);
+   o.slick=2.35;o.yaw+=Math.sign(o.steer||o.x-p.x||1)*clamp(Math.abs(o.v)*.052,0,1.24);
    if(o===me)msg('Oil slick',.9)
   }else{
    o.air=1;o.vy=15;o.flight=.001;
@@ -47,7 +71,7 @@ function roadContact(o,dt){
 function chassis(id){
  let style=drivers[id][2];
  return {mass:style==='truck'?1.65:style==='van'?1.47:style==='sport'?.93:1.13,side:0,yaw:0,steer:0,turnRate:0,
- roll:0,pitch:0,heave:0,rollRate:0,pitchRate:0,bounce:0,travel:[0,0,0,0],dents:[0,0,0,0],stains:[0,0,0,0],radiated:false,invert:0,acid:0,nextBurn:0,rigHit:-1,onDeck:false,skid:0,slide:0,safe:0,slick:0,trapped:0,flight:0,flip:0,air:0,y:0,vy:0}
+ roll:0,pitch:0,heave:0,rollRate:0,pitchRate:0,bounce:0,travel:[0,0,0,0],dents:[0,0,0,0],stains:[0,0,0,0],radiated:false,invert:0,acid:0,nextBurn:0,rigHit:-1,onDeck:false,skid:0,slide:0,safe:0,slick:0,spiked:0,pitDamage:0,trapped:0,flight:0,flip:0,air:0,y:0,vy:0}
 }
 function resetSuspension(o){
  let fresh=chassis(o.id);delete fresh.dents;delete fresh.stains;Object.assign(o,fresh)
@@ -97,7 +121,7 @@ function suspension(o,dt,accel,dirt){
  spring('heave','bounce',sum*.25,.155)
 }
 function motion(o,dt,gas,boost,drift,turn,top){
- let d=dist(o,nearest(o)),dirt=d>11;
+ let d=dist(o,nearest(o)),dirt=d>roadside(11);
  if(o===me)o.audioDirt=dirt;
  // Rear lock builds quickly. Lateral momentum survives release while the tyres bite again.
  const speed=Math.hypot(o.v,o.side),weight=clamp((speed-3)/15,0,1);
@@ -125,8 +149,35 @@ function motion(o,dt,gas,boost,drift,turn,top){
  if(!o.air&&(o.slide>.22||Math.abs(o.side)>4.7||old-o.v>.39)&&Math.abs(o.v)>6){
  if(o.skid<=0){tracks.push({...offset(o,0,-1.53),time:clock});o.skid=.042;if(tracks.length>136)tracks.shift()}
  }
- o.skid-=dt
+ o.skid-=dt;
+ // The player's blood-soaked bodywork slowly cleans itself while driving.
+ if(o===me)washBlood(o,dt)
 }
+// ---------------------------------------------------------------------------
+// Blood wash-off.
+// Each car keeps o.stains: four bodywork quadrants, each from 0 (clean) to
+// 1 (soaked). Hitting pedestrians still adds exactly as much blood as before
+// (see splash() below). This only takes it away again, a little at a time,
+// in proportion to how far the car has travelled. Standing still keeps the
+// blood on; driving gradually wears it off, and the renderer's spatter
+// pattern shrinks in patches as each quadrant's value falls.
+// ---------------------------------------------------------------------------
+const BLOOD_WASH_METRES=1200; // Metres of driving that take a fully soaked quadrant back to clean.
+function washBlood(o,dt){
+ if(!o.stains)return;
+ // Distance covered this tick, counting forward, reverse and sideways sliding.
+ const metresTravelled=Math.hypot(o.v,o.side)*dt;
+ const bloodRemoved=metresTravelled/BLOOD_WASH_METRES;
+ for(let quadrant=0;quadrant<o.stains.length;quadrant++){
+  o.stains[quadrant]=Math.max(0,o.stains[quadrant]-bloodRemoved)
+ }
+}
+// Ramming. Hull integrity is about four times a car's handling hit points (roughly 300-650),
+// so a full-speed ram into a parked car (about 35 m/s) takes some 15% off it.
+const RAM_DAMAGE_PER_MS=2.2;    // Hit points per m/s of closing speed (was 0.87).
+const RAM_DAMAGE_CAP=110;       // Most one collision can deal (was 42).
+const RAM_RECOIL_SHARE=.4;      // The aggressor takes this share of what it deals: deal 50%, lose 20%.
+const RAM_RIVAL_SHARE=.75;      // Rival-on-rival rams keep this much (weapons between rivals keep a third).
 function commanded(){return !!(keys.KeyW||keys.ArrowUp||keys.KeyS||keys.ArrowDown)}
 function resolveCars(a,b){
  if((a.plough||b.plough||a.scoop||b.scoop)&&dist(a,b)<6.2){
@@ -149,10 +200,18 @@ function resolveCars(a,b){
  a.v-=impulse*ia*fa;a.side-=impulse*ia*sa;b.v+=impulse*ib*fb;b.side+=impulse*ib*sb;
  a.yaw=clamp(a.yaw-impulse*ia*sa*la*.12,-3.4,3.4);b.yaw=clamp(b.yaw+impulse*ib*sb*lb*.12,-3.4,3.4);
  if(impact<4||a.hit>0&&b.hit>0)return;
- let damage=Math.min(42,impact*.87);
- if(a.hp){bend(a,x,z,damage*ia);hurt(a,damage*(vb>va?1:.5),b,vb>Math.max(7,va)&&commanded());a.hit=.31}
- if(b.hp){bend(b,-x,-z,damage*ib);hurt(b,damage*(va>vb?1:.5)*(a===me?1+save.mods[2]*.22:1),a,va>Math.max(7,vb)&&commanded());b.hit=.31}
- 
+ // Ram damage. The car that drove into the other harder is the aggressor: its target takes
+ // the full hit and it takes RAM_RECOIL_SHARE of that back. When both drive in equally hard
+ // they share the damage evenly. Shares blend smoothly between those two cases.
+ const damage=Math.min(RAM_DAMAGE_CAP,impact*RAM_DAMAGE_PER_MS);
+ const pushA=Math.max(0,va)**2,pushB=Math.max(0,vb)**2,blameA=pushA/(pushA+pushB||1),blameB=1-blameA;
+ const ramBonus=car=>car===me?1+save.mods[2]*.22:1;   // The Garage Ram upgrade, whichever side the player is on.
+ const toA=damage*(RAM_RECOIL_SHARE+(1-RAM_RECOIL_SHARE)*blameB)*ramBonus(b);
+ const toB=damage*(RAM_RECOIL_SHARE+(1-RAM_RECOIL_SHARE)*blameA)*ramBonus(a);
+ // Only the car that was driven into holds a grudge against the rammer (brains.js).
+ if(a.hp){bend(a,x,z,toA*ia);hurt(a,toA,b,vb>Math.max(7,va)&&commanded(),RAM_RIVAL_SHARE,blameB>=blameA);if(blameB>=blameA)noteAttack(a,b,0,true);a.hit=.31}
+ if(b.hp){bend(b,-x,-z,toB*ib);hurt(b,toB,a,va>Math.max(7,vb)&&commanded(),RAM_RIVAL_SHARE,blameA>=blameB);if(blameA>=blameB)noteAttack(b,a,0,true);b.hit=.31}
+
 }
 function impactWall(o,nx,nz){
  let f=nx*sin(o.a)+nz*cos(o.a),s=nx*cos(o.a)-nz*sin(o.a),hit=-(f*o.v+s*o.side);
