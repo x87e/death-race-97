@@ -1,4 +1,4 @@
-# Death Race '97 (0.1.7 beta)
+# Death Race '97 (0.1.8 beta)
 
 **A web-based racing game inspired by the film Death Race 2000 (1975).**
 From source, open index.html in your browser to play offline. Landscape works best on a mobile phone.
